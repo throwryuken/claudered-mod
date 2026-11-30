@@ -52,6 +52,11 @@ THROWRYUKEN EDITION round (?v=ed1):
   bottom row to the screen edge (landscape phone / Fold cover: middle rows about 19-20 CSS px, top 66-70, bottom 25-27).
   Start-menu hit boxes fill their column and reach past the box (about
   46-65 CSS px). Desktop keeps the compact box. G.MOVE_GRID.rect(i) / the action menu's rects() give the hit boxes.
+- SETTINGS > SCREEN LAYOUT AUTO (default) / PHONE / FOLD/TABLET, saved with the other settings (?layout=phone|fold overrides).
+  FOLD/TABLET is an upright layout: the screen on top at full width, the D-pad, B/A and SELECT/START low in the thumb zone
+  (it asks for portrait lock where the browser allows it). PHONE landscape keeps the controls' size and gives the screen
+  the full gap between them. AUTO takes FOLD/TABLET when the window is near square (under 1.5:1) or its short side is 600+
+  CSS px, and switches live on fold / unfold / rotate. The screen snaps to whole device pixels when that costs under 8%.
 - EXP. SHARE is always on: every party member that hasn't fainted gets the same full share as the battler
   (EXP.ALL no longer changes it).
 Test battles: ?map=PalletTown&mon=PIKACHU&plv=30&moves=THUNDERBOLT,EMBER,DIG,QUICK_ATTACK,THUNDER_WAVE,AGILITY,SURF,SLAM&battle=GYARADOS&lv=22

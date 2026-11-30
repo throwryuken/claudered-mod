@@ -25,6 +25,16 @@
   const sizeHits = k => { const w = Math.round((hits.width || 90) * k); hits.style.width = w + 'px'; hits.style.height = Math.round((hits.height || 15) * k) + 'px'; return w; };
   const put = (e, cx, cy, w, h) => { e.style.left = Math.round(cx - w / 2) + 'px'; e.style.top = Math.round(cy - h / 2) + 'px'; e.style.width = Math.round(w) + 'px'; e.style.height = Math.round(h) + 'px'; };
 
+  // SCREEN LAYOUT setting (?layout=phone|fold overrides): AUTO takes FOLD/TABLET when the window is near square or tablet-sized
+  const ql = (location.search.match(/[?&]layout=(auto|phone|fold)/) || [])[1];
+  G.touchLayout = function (vw, vh) {
+    let m = ql || (G.qol && G.state ? G.qol.get('layout') : null);
+    if (!m) try { m = (JSON.parse(localStorage.getItem('claudered_qol_prefs') || '{}') || {}).layout; } catch (e) {}
+    if (m === 'phone' || m === 'fold') return m;
+    const lo = Math.min(vw, vh), hi = Math.max(vw, vh);
+    return hi / lo < 1.5 || lo >= 600 ? 'fold' : 'phone';
+  };
+
   // returns true when it placed the canvas itself (touch layouts); false leaves the desktop layout to the engine
   G.pageLayout = function (canvas) {
     pad.hidden = !G.touchUI;
@@ -33,18 +43,23 @@
     const ae = document.activeElement;
     if (ae && ae.tagName === 'INPUT' && canvas.style.position === 'fixed') return true;
     const vw = window.innerWidth, vh = window.innerHeight, sa = insets(), GW = G.gfx.W, GH = G.gfx.H;
-    const portrait = vh >= vw;
-    const barH = G.pageBar ? G.pageBar.touchMode(portrait ? 'bar' : 'pill') : 0;
+    const mode = G.touchLayout(vw, vh), portrait = vh >= vw, stacked = mode === 'fold' || portrait;
+    const dpr = window.devicePixelRatio || 1, crisp = v => { const f = Math.floor(v * dpr) / dpr; return f >= v * 0.92 && f > 0 ? f : v; }; // whole device pixels per game pixel when that costs under 8%; pixelated scaling otherwise
+    const dev = v => Math.round(v * dpr) / dpr;
+    try { if (screen.orientation && screen.orientation.lock) { const p = screen.orientation.lock(mode === 'fold' ? 'portrait' : 'any'); if (p && p.catch) p.catch(() => {}); } } catch (e) {} // only honoured in fullscreen / installed apps
+    const barH = G.pageBar ? G.pageBar.touchMode(stacked ? 'bar' : 'pill') : 0;
     let x, y, w, h;
-    pad.className = portrait ? 'portrait' : 'landscape';
-    if (portrait) {
+    pad.className = stacked ? 'portrait' + (mode === 'fold' ? ' fold' : '') : 'landscape';
+    if (stacked) {
       const top = (barH || sa.t) + 6, need = 236; // the controller needs about this much height
-      w = vw - 12 - sa.l - sa.r; h = w * GH / GW;
-      if (top + h + need > vh - sa.b) { h = Math.max(GH, vh - sa.b - need - top); w = h * GW / GH; }
-      x = (vw - w) / 2; y = top;
+      let sc = crisp((vw - 12 - sa.l - sa.r) / GW);
+      if (top + GH * sc + need > vh - sa.b) sc = crisp(Math.max(1, (vh - sa.b - need - top) / GH));
+      w = GW * sc; h = GH * sc;
+      x = dev((vw - w) / 2); y = dev(top);
       const a0 = y + h + 12, a1 = vh - sa.b - 16, ah = a1 - a0;
       const D = clamp(Math.min(ah - 70, vw * 0.4), 96, 172), R = D * 0.38;
-      const cy = a0 + Math.max(0, (ah - (D + 64)) * 0.42) + D / 2;
+      // FOLD/TABLET: the controls sit low, in the thumb zone; phones keep them nearer the screen
+      const cy = a0 + Math.max(0, (ah - (D + 64)) * (mode === 'fold' ? 0.8 : 0.42)) + D / 2;
       put(dpad, sa.l + 14 + D / 2, cy, D, D);
       const ax = vw - sa.r - 16 - R * 0.62, ay = cy - R * 0.38;
       put(el('a'), ax, ay, R, R); put(el('b'), ax - R * 1.36, ay + R * 0.76, R, R);
@@ -53,11 +68,13 @@
       body.style.cssText = `left:0;right:0;top:${Math.round(y + h + 4)}px;bottom:0`;
       if (hits) { sizeHits(2); hits.style.left = Math.round(sa.l + 16) + 'px'; hits.style.top = ''; hits.style.bottom = Math.round(sa.b + 34) + 'px'; hits.classList.toggle('cramped', vh - sa.b - 34 - 30 < py + 20); }
     } else {
-      const side = clamp(vw * 0.2, 118, 210);
-      const s = Math.min((vw - 2 * side - sa.l - sa.r) / GW, (vh - sa.t - sa.b - 8) / GH);
-      w = GW * s; h = GH * s; x = (vw - w) / 2 + (sa.l - sa.r) / 2; y = (vh - h) / 2 + (sa.t - sa.b) / 2;
+      // PHONE landscape: the controls keep their size; the screen takes the full height and the whole gap between them
+      const col0 = clamp(vw * 0.2, 118, 210) - 8;
+      const D = clamp(Math.min(col0 * 0.84, vh * 0.46), 90, 168), R = D * 0.4, cy = vh * 0.5;
+      const side = Math.max(D, R * 2.28) + 20; // room the D-pad / A+B column needs, edge margin included
+      const s = crisp(Math.min((vw - sa.l - sa.r - 2 * side) / GW, (vh - sa.t - sa.b) / GH));
+      w = GW * s; h = GH * s; x = dev((vw - w) / 2 + (sa.l - sa.r) / 2); y = dev((vh - h) / 2 + (sa.t - sa.b) / 2);
       const lx = (sa.l + x) / 2, rx = (x + w + vw - sa.r) / 2, col = x - sa.l;
-      const D = clamp(Math.min(col * 0.84, vh * 0.46), 90, 168), R = D * 0.4, cy = vh * 0.5;
       put(dpad, lx, cy, D, D);
       put(el('a'), rx + R * 0.64, cy - R * 0.42, R, R); put(el('b'), rx - R * 0.64, cy + R * 0.42, R, R);
       const py = Math.min(vh - sa.b - 20, cy + D / 2 + 28);
@@ -65,7 +82,7 @@
       body.style.cssText = 'display:none';
       if (hits) { const hw = sizeHits(Math.min(2, (col - 16) / (hits.width || 90))); hits.style.left = Math.round(lx - hw / 2) + 'px'; hits.style.bottom = ''; hits.style.top = Math.round(sa.t + 12) + 'px'; hits.classList.toggle('cramped', cy - D / 2 < sa.t + 50); }
     }
-    Object.assign(canvas.style, { position: 'fixed', left: Math.round(x) + 'px', top: Math.round(y) + 'px', width: Math.round(w) + 'px', height: Math.round(h) + 'px' });
+    Object.assign(canvas.style, { position: 'fixed', left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
     if (disc) disc.style.bottom = Math.round(sa.b + 2) + 'px';
     return true;
   };
@@ -105,4 +122,5 @@
   const relayout = () => G.relayout && G.relayout();
   window.addEventListener('orientationchange', () => setTimeout(relayout, 250));
   if (window.visualViewport) visualViewport.addEventListener('resize', relayout);
+  if (window.screen && screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', () => setTimeout(relayout, 50)); // folding / unfolding
 })(window.G);
