@@ -2,6 +2,10 @@
 
 Dates are America/Denver.
 
+## 1.1.2 — 2026-11-30
+
+Game bbf7692: rotating or folding mid-drag cancels the TEAM drag; re-layout also on orientation media-query changes. Rotation / fold were already handled without recreating the WebView (configChanges) and the portrait lock follows the layout. versionCode 4.
+
 ## 1.1.1 — 2026-11-30
 
 Game 8835766: AUTOSAVE only on entering a town or city; a HUD row (place, money, badges, dex, play time, SAVED) replaces the site bar (FOLD/TABLET) and icon pill (PHONE landscape), links in SETTINGS; PHONE landscape TEAM strip. FOLD/TABLET TEAM tab taps open that POKéMON's menu on the top screen (battle: the PKMN menu, SHIFT costs the turn); press-and-drag reorders the team outside battle. versionCode 3. Still debug-signed.
