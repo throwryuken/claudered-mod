@@ -301,10 +301,14 @@ const EIGHT = ['THUNDERBOLT', 'EMBER', 'DIG', 'QUICK_ATTACK', 'THUNDER_WAVE', 'A
   const { G } = boot('?map=Route1&x=10&y=20');
   const R = G.MOVE_GRID;
   const desk = [0, 1, 2, 3, 4, 5, 6, 7].map(i => R.rect(i));
-  ok('desktop keeps the approved compact 2x4 box', R.fy === 126 && R.fh === 52 && R.dy === 11 && !R.big && desk.every(r => r[3] === 11));
+  ok('desktop keeps the approved compact 2x4 box', R.fy === 126 && R.fh === 52 && R.dy === 11 && !R.touch && desk.every(r => r[3] === 11));
   G.touchUI = true;
   const rs = [0, 1, 2, 3, 4, 5, 6, 7].map(i => R.rect(i));
-  ok('touch: the same 2x4 grid, rows 26 px tall (about 41 CSS px on a 844x390 phone, 43 on a Fold cover)', R.big && R.dy === 26 && rs.every(r => r[3] >= 26 && r[2] >= 100), rs.map(r => r[2] + 'x' + r[3]).join(' '));
+  ok('touch: the same 2x4 grid and font, 12 px rows', R.touch && R.dy === 12 && rs.every(r => r[3] >= 12 && r[2] >= 100), rs.map(r => r[2] + 'x' + r[3]).join(' '));
+  ok('touch: the box keeps the desktop footprint (player POKéMON and HP box stay uncovered)', R.fx === 3 && R.fy === 126 && R.fw === 214 && R.fh === 52);
+  ok('touch: top-row cells reach up past the box, bottom-row cells to the screen edge', rs[0][3] >= 40 && rs[1][3] >= 40 && rs[6][1] + rs[6][3] === 180 && rs[7][3] >= 16, rs[0][3] + '/' + rs[6][3]);
+  const tl = Math.max(...['THUNDERPUNCH', 'SELFDESTRUCT', 'FLAMETHROWER'].map(m => G.font.measureMid(G.moveName(m))));
+  ok('touch: the longest move names fit their cells', ['THUNDERPUNCH', 'SELFDESTRUCT', 'FLAMETHROWER'].every(m => G.font.measureMid(G.moveName(m)) + 10 <= R.dx), tl);
   const overlap = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
   ok('touch: move hit boxes never overlap each other', rs.every((a, i) => rs.every((b, j) => i === j || !overlap(a, b))));
   ok('touch: the box stays on screen', R.fy + R.fh <= 180 && R.fx + R.fw <= 220);

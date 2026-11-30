@@ -47,8 +47,10 @@ THROWRYUKEN EDITION round (?v=ed1):
   the team's average level and trainer aces at it; HARD puts wild POKéMON 0-2 under the top level and aces at top + 1.
   Never below the normal level; scaled POKéMON show up evolved past their evolution level; link battles never scale.
   Saves keep ed1's values (off / mild / full = DEFAULT / NORMAL / HARD); saves without it load as DEFAULT.
-- Touch screens: the FIGHT box keeps its 2x4 grid but grows to 26 px rows in the main font (about 41-43 CSS px per
-  row on a phone or Fold cover in landscape); start-menu hit boxes fill their column and reach past the box (about
+- Touch screens: the FIGHT box keeps the desktop footprint and font (the player's POKéMON and HP box stay uncovered),
+  on 12 px rows with the picked cell shaded; every cell's hit box fills it, the top row reaching up past the box and the
+  bottom row to the screen edge (landscape phone / Fold cover: middle rows about 19-20 CSS px, top 66-70, bottom 25-27).
+  Start-menu hit boxes fill their column and reach past the box (about
   46-65 CSS px). Desktop keeps the compact box. G.MOVE_GRID.rect(i) / the action menu's rects() give the hit boxes.
 - EXP. SHARE is always on: every party member that hasn't fainted gets the same full share as the battler
   (EXP.ALL no longer changes it).

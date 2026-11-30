@@ -5,21 +5,22 @@
   const P = G.PAL, F = G.font, UI = () => G.ui;
   const INK = hex('#3a3a4c'), INK_SH = hex('#d6d4cc');
   // the FIGHT box: up to 8 moves in 2 columns x 4 rows (index = row * 2 + column). Desktop: the approved compact box in
-  // the mid-size font. Touch screens: the same 2 x 4 grid, taller (26 px rows, about 40+ CSS px on a phone in
-  // landscape) in the main font, with hit boxes that fill each cell and run past the frame's outer edges.
-  const GRID_DESK = { fx: 3, fy: 126, fw: 214, fh: 52, x: 18, dx: 102, y: 133, dy: 11, big: false };
-  const GRID_TOUCH = { fx: 3, fy: 70, fw: 214, fh: 108, x: 20, dx: 102, y: 83, dy: 26, big: true };
+  // the mid-size font. Touch screens: the same footprint as desktop (it leaves the player's POKéMON and HP box uncovered) with
+  // the same font on 12 px rows with the picked cell shaded, and hit boxes that fill each cell: the top row reaches up past the box and the bottom
+  // row down to the screen's edge, the columns out to the screen's left edge and the info panel.
+  const GRID_DESK = { fx: 3, fy: 126, fw: 214, fh: 52, x: 18, dx: 102, y: 133, dy: 11, touch: false };
+  const GRID_TOUCH = { fx: 3, fy: 126, fw: 214, fh: 52, x: 18, dx: 102, y: 131, dy: 12, touch: true, pad: 2, reach: 30 };
   const MOVE_GRID = G.MOVE_GRID = {
     get L() { return G.touchUI ? GRID_TOUCH : GRID_DESK; },
     get fx() { return this.L.fx; }, get fy() { return this.L.fy; }, get fw() { return this.L.fw; }, get fh() { return this.L.fh; },
-    get x() { return this.L.x; }, get dx() { return this.L.dx; }, get y() { return this.L.y; }, get dy() { return this.L.dy; }, get big() { return this.L.big; },
+    get x() { return this.L.x; }, get dx() { return this.L.dx; }, get y() { return this.L.y; }, get dy() { return this.L.dy; }, get touch() { return this.L.touch; },
     cell(i) { const L = this.L; return { x: L.x + (i % 2) * L.dx, y: L.y + Math.floor(i / 2) * L.dy }; },
     // [x, y, w, h] of slot i's hit box
     rect(i) {
       const L = this.L, c = this.cell(i), col = i % 2, row = Math.floor(i / 2);
-      if (!L.big) return [c.x - 10, c.y - 3, L.dx, L.dy];
+      if (!L.touch) return [c.x - 10, c.y - 3, L.dx, L.dy];
       const x0 = col ? L.fx + 2 + L.dx : 0, x1 = col ? L.fx + L.fw + 2 : L.fx + 2 + L.dx;
-      const top = L.fy + 4 + row * L.dy, y0 = row === 0 ? top - 16 : top, y1 = row === 3 ? 180 : top + L.dy;
+      const top = L.fy + L.pad + row * L.dy, y0 = row === 0 ? top - L.reach : top, y1 = row === 3 ? 180 : top + L.dy;
       return [x0, y0, x1 - x0, y1 - y0];
     },
     hit(i, Pt) { const r = this.rect(i); return Pt.in(r[0], r[1], r[2], r[3]); },
@@ -428,16 +429,16 @@
       const menu = this.menu = {
         kind: 'moves', sel: Math.min(this.lastMove || 0, moves.length - 1),
         draw(s) {
-          // up to 8 moves: 2 columns x 4 rows in a slightly taller box, in the crisp mid-size font
+          // up to 8 moves: 2 columns x 4 rows in a slightly taller box, in the crisp mid-size font (touch: 12 px rows, picked cell shaded)
           const R = MOVE_GRID;
           G.ui.frame(s, R.fx, R.fy, R.fw, R.fh, 'gray');
           const info = G.qol && G.qol.get('moveInfo'); // QoL: names tinted by how well they work on the foe
           moves.forEach((mv, i) => {
             const c = R.cell(i);
             const ef = info ? G.qol.moveEffect(b, mv.id) : null, col = ef && ef.col ? hex(ef.col) : INK;
-            const txt = R.big ? (str, x, y, cl, sh) => F.draw(s, str, x, y, cl, sh) : (str, x, y, cl, sh) => F.drawMid(s, str, x, y, cl, sh);
-            const ax = R.big ? 10 : 8, blink = (Math.floor(self.t / 16) % 2) ? 1 : 0;
-            if (R.big && i === menu.sel) s.rect(R.fx + 4 + (i % 2) * R.dx, c.y - 8, R.dx - 4, R.dy - 2, hex('#ece6d2')); // touch: the picked cell is shaded
+            const txt = (str, x, y, cl, sh) => F.drawMid(s, str, x, y, cl, sh);
+            const ax = 8, blink = (Math.floor(self.t / 16) % 2) ? 1 : 0;
+            if (R.touch && i === menu.sel) s.rect(R.fx + 4 + (i % 2) * R.dx, R.fy + R.L.pad + Math.floor(i / 2) * R.dy, R.dx - 4, R.dy, hex('#ece6d2')); // touch: the picked cell is shaded
             txt(G.moveName(mv.id), c.x, c.y, col, INK_SH);
             if (i === menu.swap && i !== menu.sel) txt('▶', c.x - ax, c.y, hex('#9890b8')); // the move picked to swap
             if (i === menu.sel) txt('▶', c.x - ax + blink, c.y, INK, INK_SH);
