@@ -43,7 +43,13 @@ THROWRYUKEN EDITION round (?v=ed1):
   last kind) and grays out in trainer, link and versus battles, on uncatchable POKéMON, and with no balls.
 - Every ball thrown at a wild POKéMON catches it (the SAFARI ZONE too). AUTO no longer stops to catch (the pill is ON/OFF).
 - Walking in a POKéMON CENTER's door heals the party (jingle + one line); a blackout returns to that town.
-- Levels are Red's own (the LEVEL SCALING setting from ed1 was removed; saves that carry it still load).
+- SETTINGS > LEVEL SCALING DEFAULT (original levels, the default) / NORMAL / HARD: NORMAL puts wild POKéMON 1-3 under
+  the team's average level and trainer aces at it; HARD puts wild POKéMON 0-2 under the top level and aces at top + 1.
+  Never below the normal level; scaled POKéMON show up evolved past their evolution level; link battles never scale.
+  Saves keep ed1's values (off / mild / full = DEFAULT / NORMAL / HARD); saves without it load as DEFAULT.
+- Touch screens: the FIGHT box keeps its 2x4 grid but grows to 26 px rows in the main font (about 41-43 CSS px per
+  row on a phone or Fold cover in landscape); start-menu hit boxes fill their column and reach past the box (about
+  46-65 CSS px). Desktop keeps the compact box. G.MOVE_GRID.rect(i) / the action menu's rects() give the hit boxes.
 - EXP. SHARE is always on: every party member that hasn't fainted gets the same full share as the battler
   (EXP.ALL no longer changes it).
 Test battles: ?map=PalletTown&mon=PIKACHU&plv=30&moves=THUNDERBOLT,EMBER,DIG,QUICK_ATTACK,THUNDER_WAVE,AGILITY,SURF,SLAM&battle=GYARADOS&lv=22

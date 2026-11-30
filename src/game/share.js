@@ -85,7 +85,7 @@
     const r = yield* origTrainer.call(this, cls, n, opts);
     if (r !== 'win') return r;
     const map = G.ow && G.ow.map ? G.ow.map.name : '';
-    let ace = null; try { const p = G.makeTrainerParty(cls, n); ace = p[p.length - 1].species; } catch (e) {}
+    let ace = null; try { const p = G.makeTrainerParty(cls, n, true); ace = p[p.length - 1].species; } catch (e) {}
     if (GYMS[cls] && GYMS[cls][0] === map) G.achieve('leader_' + cls, 'leader', { cls, badge: G.BADGES[GYMS[cls][1]], gym: GYMS[cls][1], ace });
     else if (ELITE[cls]) G.achieve('elite_' + cls, 'elite', { cls, ace });
     else if (cls === 'RIVAL3') G.achieve('champion', 'champion', { cls, ace });
