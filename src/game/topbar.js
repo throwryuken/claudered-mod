@@ -115,6 +115,13 @@
     }
   });
 
+  // SETTINGS > LEVY ST. rows (the bar is hidden behind the FOLD/TABLET HUD)
+  const LINKS = { guides: 'guides/', mail: 'mailto:hello@levystreet.com?subject=Pok%C3%A9mon%20Claude%20Red', github: 'https://github.com/levy-street/pokemon-claude-red' };
+  G.pageBar_open = k => {
+    if (k === 'updates') { bar.classList.add('open'); if (!form.hidden) setTimeout(() => input.focus(), 50); return; }
+    const u = LINKS[k]; if (!u) return;
+    if (k === 'mail') location.href = u; else window.open(u, '_blank', 'noopener');
+  };
   G.pageBar = {
     // height the bar takes from the game area (0 when it floats as a pill)
     inset() {
@@ -129,6 +136,8 @@
     // touch layouts pick the shape themselves: 'bar' (compact, across the top) or 'pill' (floating in the corner)
     touchMode(m) {
       bar.classList.toggle('pill', m === 'pill'); bar.classList.add('compact');
+      bar.classList.toggle('hud-off', m === 'hud'); // FOLD/TABLET: the game HUD row takes this spot; SETTINGS keeps the links
+      if (m === 'hud') return BAR_H;
       document.body.classList.remove('has-bar');
       return m === 'pill' ? 0 : BAR_H;
     },

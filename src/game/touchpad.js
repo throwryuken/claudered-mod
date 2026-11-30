@@ -38,7 +38,7 @@
   // returns true when it placed the canvas itself (touch layouts); false leaves the desktop layout to the engine
   G.pageLayout = function (canvas) {
     pad.hidden = !G.touchUI;
-    if (!G.touchUI) { if (G.sidePanel) G.sidePanel.place(null); canvas.style.position = ''; if (disc) disc.style.bottom = ''; return false; }
+    if (!G.touchUI) { if (G.sidePanel) G.sidePanel.place(null); if (G.hud) G.hud.place(null); canvas.style.position = ''; if (disc) disc.style.bottom = ''; return false; }
     // keep the layout still while the on-screen keyboard is up for the email / account boxes
     const ae = document.activeElement;
     if (ae && ae.tagName === 'INPUT' && canvas.style.position === 'fixed') return true;
@@ -48,7 +48,9 @@
     const dev = v => Math.round(v * dpr) / dpr;
     try { if (window.ThrowryukenApp && ThrowryukenApp.setLayout && G.lastLayoutSent !== mode) { G.lastLayoutSent = mode; ThrowryukenApp.setLayout(mode); } } catch (e) {} // the Android app locks portrait for FOLD/TABLET
     try { if (screen.orientation && screen.orientation.lock) { const p = screen.orientation.lock(mode === 'fold' ? 'portrait' : 'any'); if (p && p.catch) p.catch(() => {}); } } catch (e) {} // only honoured in fullscreen / installed apps
-    const barH = G.pageBar ? G.pageBar.touchMode(stacked ? 'bar' : 'pill') : 0;
+    const hudOn = !!G.hud && (mode === 'fold' || !stacked); // FOLD/TABLET and PHONE landscape: a slim game HUD row replaces the site bar / icon pill // FOLD/TABLET: a slim game HUD takes the site bar's place (same height)
+    const barH = G.pageBar ? G.pageBar.touchMode(hudOn ? 'hud' : stacked ? 'bar' : 'pill') : 0, HUDH = stacked ? barH : 22;
+    if (G.hud && !hudOn) G.hud.place(null);
     let x, y, w, h;
     pad.className = stacked ? 'portrait' + (mode === 'fold' ? ' fold' : '') : 'landscape';
     if (stacked) {
@@ -61,6 +63,7 @@
       x = dev((vw - w) / 2); y = dev(top);
       let a0 = y + h + 12;
       const a1 = vh - sa.b - 16;
+      if (hudOn) G.hud.place({ x: 0, y: sa.t, w: vw, h: Math.max(16, (barH || 44) - sa.t), scale: Math.min(sc, (barH || 44) / 12) });
       if (fold) {
         const ph = Math.min(PMAX * sc, Math.max(PMIN * sc, a1 - a0 - need + 12));
         G.sidePanel.place({ x, y: y + h + 6, h: ph, scale: sc });
@@ -78,20 +81,25 @@
       body.style.cssText = `left:0;right:0;top:${Math.round(y + h + 4)}px;bottom:0`;
       if (hits) { sizeHits(2); hits.style.left = Math.round(sa.l + 16) + 'px'; hits.style.top = ''; hits.style.bottom = Math.round(sa.b + 34) + 'px'; hits.classList.toggle('cramped', fold || vh - sa.b - 34 - 30 < py + 20); }
     } else {
-      // PHONE landscape: the controls keep their size; the screen takes the full height and the whole gap between them
+      // PHONE landscape: the controls keep their size; a slim HUD row on top, the screen under it taking the whole gap
+      // between the controls, and the TEAM strip (sidepanel.js) in the space left under the screen
       const col0 = clamp(vw * 0.2, 118, 210) - 8;
-      const D = clamp(Math.min(col0 * 0.84, vh * 0.46), 90, 168), R = D * 0.4, cy = vh * 0.5;
+      const D = clamp(Math.min(col0 * 0.84, vh * 0.46), 90, 168), R = D * 0.4;
       const side = Math.max(D, R * 2.28) + 20; // room the D-pad / A+B column needs, edge margin included
-      const s = crisp(Math.min((vw - sa.l - sa.r - 2 * side) / GW, (vh - sa.t - sa.b) / GH));
-      w = GW * s; h = GH * s; x = dev((vw - w) / 2 + (sa.l - sa.r) / 2); y = dev((vh - h) / 2 + (sa.t - sa.b) / 2);
+      const top = sa.t + (hudOn ? HUDH + 2 : 0), STRIP = G.sidePanel ? 44 + 9 : 0; // the strip needs at least this much (plus the fan-project line)
+      const s = crisp(Math.min((vw - sa.l - sa.r - 2 * side) / GW, (vh - top - sa.b - (STRIP ? STRIP + 6 : 0)) / GH));
+      w = GW * s; h = GH * s; x = dev((vw - w) / 2 + (sa.l - sa.r) / 2);
+      y = dev(STRIP ? top : (vh - h) / 2 + (sa.t - sa.b) / 2);
+      if (hudOn) G.hud.place({ x: 0, y: sa.t, w: vw, h: HUDH, scale: 2 });
+      if (STRIP) { const sh = vh - sa.b - 13 - (y + h + 4); /* the fan-project line stays visible under it */ G.sidePanel.place({ x, y: y + h + 4, w, h: sh, scale: Math.min(s, sh / 40, w / 360), strip: true }); }
+      const cy = STRIP ? y + h / 2 : vh * 0.5;
       const lx = (sa.l + x) / 2, rx = (x + w + vw - sa.r) / 2, col = x - sa.l;
       put(dpad, lx, cy, D, D);
       put(el('a'), rx + R * 0.64, cy - R * 0.42, R, R); put(el('b'), rx - R * 0.64, cy + R * 0.42, R, R);
       const py = Math.min(vh - sa.b - 20, cy + D / 2 + 28);
       put(el('select'), lx, py, 62, 22); put(el('start'), rx, py, 62, 22);
       body.style.cssText = 'display:none';
-      if (G.sidePanel) G.sidePanel.place(null);
-      if (hits) { const hw = sizeHits(Math.min(2, (col - 16) / (hits.width || 90))); hits.style.left = Math.round(lx - hw / 2) + 'px'; hits.style.bottom = ''; hits.style.top = Math.round(sa.t + 12) + 'px'; hits.classList.toggle('cramped', cy - D / 2 < sa.t + 50); }
+      if (hits) { const hw = sizeHits(Math.min(2, (col - 16) / (hits.width || 90))); hits.style.left = Math.round(lx - hw / 2) + 'px'; hits.style.bottom = ''; hits.style.top = Math.round(sa.t + 12) + 'px'; hits.classList.toggle('cramped', hudOn || cy - D / 2 < sa.t + 50); }
     }
     Object.assign(canvas.style, { position: 'fixed', left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
     if (disc) disc.style.bottom = Math.round(sa.b + 2) + 'px';

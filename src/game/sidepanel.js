@@ -9,7 +9,8 @@
   'use strict';
   if (typeof document === 'undefined' || !document.getElementById) return;
   const pad = document.getElementById('pad'); if (!pad) return;
-  const { Surface, hex } = G.gfx, F = G.font, W = 320;
+  const { Surface, hex } = G.gfx, F = G.font;
+  let W = 320; // panel width in game pixels (the PHONE landscape strip is wider)
   const C = { bg: hex('#1a1832'), bg2: hex('#141228'), edge: hex('#3a3462'), ink: hex('#e8e4f4'), dim: hex('#8a84b4'), acc: hex('#f08a4b'),
     good: hex('#58e078'), bad: hex('#f08a4b'), hpG: hex('#58d068'), hpY: hex('#f8c030'), hpR: hex('#f05050'), dark: hex('#0b0a16'), black: hex('#111111') };
   const TABS = ['TEAM', 'BAG', 'DEX', 'BATTLE'];
@@ -33,6 +34,13 @@
     box(s, x, y, w, h, fill || C.bg2, edge || C.edge);
     if (!m) return;
     const fnt = m.hp <= 0;
+    if (h < 52) { // PHONE strip: sprite left, name / level / HP right
+      const sp = h >= 36 && w >= 70 ? 32 : 24;
+      s.blit(G.pokeSprite(m.species, 'front', sp), x + 1, y + ((h - sp) >> 1), fnt ? { alpha: 0.35 } : undefined);
+      const tx = x + sp + 2, n = Math.max(3, Math.floor((x + w - 2 - tx) / 5));
+      txt(s, m.name.slice(0, n), tx, y + 4, fnt ? C.dim : C.ink); txt(s, fnt ? 'FNT' : 'L' + m.level, tx, y + 13, C.dim);
+      hpBar(s, tx, y + h - 7, x + w - 3 - tx, m); return;
+    }
     s.blit(G.pokeSprite(m.species, 'front', 32), x + ((w - 32) >> 1), y + 2, fnt ? { alpha: 0.35 } : undefined);
     txt(s, m.name.slice(0, 9), x + 3, y + 35, fnt ? C.dim : C.ink);
     txt(s, fnt ? 'FNT' : 'L' + m.level, x + 3, y + 43, C.dim);
@@ -40,7 +48,7 @@
   }
   function drawTeam(s, y0) {
     const party = (G.state && G.state.party) || [], sc = battle(), act = sc ? sc.b.p.idx : 0, n = 6, cw = Math.floor((W - 8) / n);
-    const ih = Math.min(P.H - y0 - 4, 54), d = P.drag && P.drag.moved ? P.drag : null;
+    const ih = P.strip ? P.H - y0 - 2 : Math.min(P.H - y0 - 4, 54), d = P.drag && P.drag.moved ? P.drag : null;
     P.slots = [];
     for (let i = 0; i < n; i++) {
       const m = party[i], x = 4 + i * cw;
@@ -53,6 +61,7 @@
     }
     if (d) { const m = party[d.i]; slot(s, m, d.i, Math.round(d.gx - (cw - 2) / 2), y0 - 3, cw - 2, ih, C.acc, hex('#2a2550')); }
     const y = y0 + ih + 4, m = party[P.sel];
+    if (P.strip && P.note) { const w = tw(P.note) + 8; box(s, W - w - 4, 1, w, 10, C.bg, C.acc); txt(s, P.note, W - w, 3, C.acc); } // the strip has no detail row: notes float
     if (!m || P.H - y < 12) return;
     // detail row: name, types, HP, moves; LEAD outside battle
     txt(s, m.name + '  L' + m.level + '  HP ' + m.hp + '-' + m.maxhp, 6, y + 2, C.ink);
@@ -153,9 +162,10 @@
   let surf = null, img = null;
   function draw() {
     if (!P.on || !G.state) return;
-    if (!surf || surf.h !== P.H) { surf = new Surface(W, P.H); img = ctx.createImageData(W, P.H); }
+    if (!surf || surf.h !== P.H || surf.w !== W) { surf = new Surface(W, P.H); img = ctx.createImageData(W, P.H); }
     const s = surf; P.hits = [];
     s.clear(C.bg); s.rect(0, 0, W, 1, C.edge);
+    if (P.strip) { P.tab = 'TEAM'; drawTeam(s, 1); new Uint32Array(img.data.buffer).set(s.data); ctx.putImageData(img, 0, 0); return; }
     const tw4 = W / 4;
     TABS.forEach((t, i) => {
       const x = Math.round(i * tw4) + 2, w = Math.round(tw4) - 4, on = t === P.tab;
@@ -171,12 +181,13 @@
   function refresh() {
     if (!P.on) return;
     const inB = !!battle();
-    if (inB !== P.inBattle) { P.inBattle = inB; P.note = ''; if (inB) { if (P.tab !== 'BATTLE') P.last = P.tab; P.tab = 'BATTLE'; } else { P.tab = P.last || 'TEAM'; P.sel = 0; } }
+    if (P.strip) P.inBattle = inB;
+    else if (inB !== P.inBattle) { P.inBattle = inB; P.note = ''; if (inB) { if (P.tab !== 'BATTLE') P.last = P.tab; P.tab = 'BATTLE'; } else { P.tab = P.last || 'TEAM'; P.sel = 0; } }
     const party = (G.state && G.state.party) || []; if (P.sel >= party.length) P.sel = 0;
     draw();
   }
   let queued = false;
-  const soon = () => { if (queued || !P.on) return; queued = true; requestAnimationFrame(() => { queued = false; refresh(); }); };
+  const soon = () => { if (queued || !(P.on || (G.hud && G.hud.state.on))) return; queued = true; requestAnimationFrame(() => { queued = false; refresh(); if (G.hud) G.hud.draw(); }); };
   const at = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * P.H / r.height, r.width / W]; };
   const hitAt = (x, y) => P.hits.find(([hx, hy, hw, hh]) => x >= hx && y >= hy && x < hx + hw && y < hy + hh);
   const slotAt = (x, y) => (P.tab === 'TEAM' && P.slots || []).find(([hx, hy, hw, hh, i]) => x >= hx && x < hx + hw && y >= hy - 12 && y < hy + hh + 12 && G.state.party[i]);
@@ -219,12 +230,73 @@
   const BP = G.Battle && G.Battle.prototype;
   if (BP && BP.switchIn) { const si = BP.switchIn; BP.switchIn = function* () { const r = yield* si.apply(this, arguments); soon(); return r; }; }
   if (G.Overworld) { const ld = G.Overworld.prototype.load; G.Overworld.prototype.load = function () { const r = ld.apply(this, arguments); soon(); return r; }; }
+  // ---- FOLD/TABLET HUD row: replaces the site bar (same height): location, money, badges, POKéDEX, play time, save flash ----
+  const hc = document.createElement('canvas'); hc.id = 'hud-row'; hc.hidden = true;
+  hc.style.cssText = 'position:absolute;pointer-events:none;image-rendering:pixelated;image-rendering:crisp-edges';
+  pad.appendChild(hc);
+  const hctx = hc.getContext('2d');
+  const BADGES = ['BOULDERBADGE', 'CASCADEBADGE', 'THUNDERBADGE', 'RAINBOWBADGE', 'SOULBADGE', 'MARSHBADGE', 'VOLCANOBADGE', 'EARTHBADGE'];
+  const BCOL = ['#a8a8b8', '#58a8f0', '#f8c030', '#78c850', '#d070d0', '#f0a040', '#f05030', '#38b868'];
+  const YEN = ['###.', '#..#', '###.', '####', '#...', '#...'];
+  const HUD = { on: false, w: 0, h: 0, flash: 0, minute: -1, surf: null, img: null };
+  const placeName = n => String(n || '').replace(/([a-z])([A-Z0-9])/g, '$1 $2').replace(/([0-9])([A-Z][a-z])/g, '$1 $2').replace(/ (\d)F$/, ' $1F').toUpperCase();
+  const clock = pt => { const m = Math.floor((pt || 0) / 3600); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); };
+  function drawHud() {
+    if (!HUD.on || !G.state) return;
+    if (!HUD.surf || HUD.surf.w !== HUD.w || HUD.surf.h !== HUD.h) { HUD.surf = new Surface(HUD.w, HUD.h); HUD.img = hctx.createImageData(HUD.w, HUD.h); }
+    const s = HUD.surf, S = G.state, y = (HUD.h - 6) >> 1;
+    s.clear(hex('#110f20')); s.rect(0, HUD.h - 1, HUD.w, 1, C.edge);
+    let x = HUD.w - 4;
+    const right = (w, fn) => { x -= w; fn(x); x -= 7; };
+    // save indicator: a disk, lit with SAVED for a moment after a save
+    right(HUD.flash ? 34 : 7, X => {
+      const c = HUD.flash ? C.good : C.edge, dx = HUD.flash ? X + 27 : X;
+      s.rect(dx, y, 7, 6, c); s.rect(dx + 2, y, 3, 2, hex('#110f20')); s.rect(dx + 1, y + 4, 5, 1, hex('#110f20'));
+      if (HUD.flash) txt(s, 'SAVED', X, y, C.good);
+    });
+    const [hh, mm] = clock(S.playTime).split(':'); // the mid font has no colon: two dots between hours and minutes
+    right(tw(hh) + 4 + tw(mm), X => { txt(s, hh, X, y, C.ink); s.pset(X + tw(hh) + 1, y + 1, C.ink); s.pset(X + tw(hh) + 1, y + 4, C.ink); txt(s, mm, X + tw(hh) + 4, y, C.ink); });
+    const seen = Object.keys((S.dex && S.dex.seen) || {}).length, own = Object.keys((S.dex && S.dex.caught) || {}).length;
+    const dx = 'SEEN ' + seen + ' OWN ' + own; right(tw(dx), X => { txt(s, 'SEEN', X, y, C.dim); txt(s, String(seen), X + tw('SEEN '), y, C.ink); txt(s, 'OWN', X + tw('SEEN ' + seen + ' '), y, C.dim); txt(s, String(own), X + tw('SEEN ' + seen + ' OWN '), y, C.ink); });
+    right(8 * 8 - 1, X => BADGES.forEach((b, i) => {
+      const got = (S.badges || []).includes(b), bx = X + i * 8, c = hex(BCOL[i]);
+      if (got) { s.rect(bx + 1, y, 5, 6, c); s.rect(bx, y + 1, 7, 4, c); s.pset(bx + 2, y + 1, hex('#ffffff')); }
+      else { s.rect(bx + 1, y, 5, 1, C.edge); s.rect(bx + 1, y + 5, 5, 1, C.edge); s.rect(bx, y + 1, 1, 4, C.edge); s.rect(bx + 6, y + 1, 1, 4, C.edge); }
+    }));
+    const money = String(S.money || 0); right(tw(money) + 6, X => { YEN.forEach((r, j) => [...r].forEach((ch, i) => { if (ch === '#') s.pset(X + i, y + j, C.acc); })); txt(s, money, X + 6, y, C.ink); });
+    let name = placeName(G.ow && G.ow.map ? G.ow.map.name : S.map);
+    while (name.length > 1 && tw(name) > x - 4) name = name.slice(0, -1);
+    txt(s, name, 4, y, C.ink);
+    new Uint32Array(HUD.img.data.buffer).set(s.data); hctx.putImageData(HUD.img, 0, 0);
+  }
+  const pre0 = G.preStep;
+  G.preStep = function () { // the game's own frame loop: the clock's minute and the save flash; redraw only when they change
+    if (pre0) pre0.apply(this, arguments);
+    if (!HUD.on || !G.state) return;
+    const m = Math.floor((G.state.playTime || 0) / 3600);
+    if (HUD.flash > 0 && --HUD.flash === 0) drawHud();
+    else if (m !== HUD.minute) { HUD.minute = m; drawHud(); }
+  };
+  const save0 = G.saveGame;
+  if (save0) G.saveGame = function () { const r = save0.apply(this, arguments); if (r !== false && HUD.on) { HUD.flash = 150; drawHud(); } return r; };
+  G.hud = {
+    state: HUD, draw: drawHud, placeName,
+    place(r) {
+      if (!r) { HUD.on = false; hc.hidden = true; return; }
+      HUD.on = true; hc.hidden = false; HUD.w = Math.max(80, Math.floor(r.w / r.scale)); HUD.h = Math.max(8, Math.floor(r.h / r.scale));
+      hc.width = HUD.w; hc.height = HUD.h;
+      Object.assign(hc.style, { left: r.x + 'px', top: r.y + 'px', width: HUD.w * r.scale + 'px', height: HUD.h * r.scale + 'px' });
+      drawHud();
+    },
+  };
+
   // touchpad.js places it (FOLD/TABLET only); null hides it
   G.sidePanel = {
     state: P, refresh, pick, reorder, canReorder, select: t => { P.tab = t; if (t !== 'BATTLE') P.last = t; refresh(); }, tap: (x, y) => { const h = P.hits.find(([hx, hy, hw, hh]) => x >= hx && y >= hy && x < hx + hw && y < hy + hh); if (h) { h[4](); refresh(); } return !!h; },
     place(r) {
       if (!r) { P.on = false; cv.hidden = true; return; }
-      P.on = true; cv.hidden = false; P.scale = r.scale; P.H = Math.max(60, Math.floor(r.h / r.scale));
+      P.on = true; cv.hidden = false; P.scale = r.scale; P.strip = !!r.strip; W = r.w ? Math.floor(r.w / r.scale) : 320;
+      P.H = P.strip ? Math.max(30, Math.floor(r.h / r.scale)) : Math.max(60, Math.floor(r.h / r.scale));
       cv.width = W; cv.height = P.H; surf = null;
       Object.assign(cv.style, { left: r.x + 'px', top: r.y + 'px', width: W * r.scale + 'px', height: P.H * r.scale + 'px' });
       refresh();

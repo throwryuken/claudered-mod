@@ -332,7 +332,7 @@ const settle = (G, task, maxF, pressA) => { for (let f = 0; f < (maxF || 20000) 
   G.state.money = 7777;
   const t2 = G.spawnScript(G.startWildBattle('RATTATA', 2)); settle(G, t2, 20000, true); run(G, 60);
   const sv = JSON.parse(ctx.localStorage.getItem('pkmn_pixel_red_save'));
-  ok('AUTOSAVE after a battle (once the world is calm)', sv.money === 7777);
+  ok('no AUTOSAVE after a battle (only on entering a town or city)', sv.money !== 7777);
   G.state.money = 8888; G.ow.load('Route1', 10, 1, 'up'); G.ow.load('PalletTown', 5, 6, 'down'); run(G, 30);
   ok('AUTOSAVE on entering a town', JSON.parse(ctx.localStorage.getItem('pkmn_pixel_red_save')).money === 8888);
   G.qol.set('autosave', false); G.state.money = 9999; G.ow.load('Route1', 10, 30, 'up'); G.ow.load('PalletTown', 5, 6, 'down'); run(G, 30);

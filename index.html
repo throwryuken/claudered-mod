@@ -77,6 +77,8 @@
   #lsbar.pill #ls-toggle { order: 3; padding: 0 9px; }
   #ls-hits { image-rendering: pixelated; image-rendering: crisp-edges; flex: none; }
   #lsbar.pill #ls-hits { display: none; }
+  #lsbar.hud-off:not(.open) { display: none; }
+  #lsbar.hud-off.open { opacity: 1; }
   /* touch screens: 16px text stops iOS zooming into fields; bigger targets for thumbs */
   html.touch body { touch-action: manipulation; }
   html.touch #lsbar input, html.touch #acct input { font-size: 16px; }
