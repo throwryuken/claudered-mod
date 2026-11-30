@@ -42,7 +42,7 @@
       if (this.subs[k]) return G.substituteSprite(k === 'p' ? 'back' : 'front');
       return G.pokeSprite(sp, k === 'p' ? 'back' : 'front');
     }
-    update() { this.t++; }
+    update() { this.t++; if (G.autoBattle && G.autoBattle.sim) G.autoBattle.simInput(); }
 
     // ---------------- drawing ----------------
     draw(s) {
@@ -96,6 +96,7 @@
       if (this.b && !this.b.wild) this.drawPartyBalls(s);
       // text / menus
       this.drawTextArea(s);
+      if (G.autoBattle) G.autoBattle.draw(s, this);
       for (let i = this.fx.length - 1; i >= 0; i--) { const f = this.fx[i]; if (f.layer !== 'ui') continue; if (f.draw(s, this) === false) this.fx.splice(i, 1); }
       if (this.statsBox) this.drawStatsBox(s);
       if (this.overlay) this.overlay(s, this);
@@ -225,7 +226,8 @@
         if (opts.auto && pi === pages.length - 1) { for (let i = 0; i < (opts.auto === true ? 40 : opts.auto); i++) yield; break; }
         this.box.waiting = true;
         let t = 0;
-        while (!(G.input.pressed.a || G.input.pressed.b)) { yield; t++; if (G.autoBattleText && t > 30) break; }
+        const flow = G.autoBattle && G.autoBattle.flowing(this); // AUTO battle: text moves along on its own
+        while (!(G.input.pressed.a || G.input.pressed.b)) { yield; t++; if ((G.autoBattleText && t > 30) || (flow && t > (G.autoBattle.sim ? 36 : 48))) break; }
         if (G.sfx) G.sfx('blip');
         this.box.waiting = false;
       }
@@ -297,6 +299,7 @@
       const m = b.mon(b.p);
       const items = b.safari ? ['BALL×' + (G.state.safariBalls || 0), 'BAIT', 'ROCK', 'RUN'] : ['FIGHT', 'PKMN', 'ITEM', 'RUN'];
       for (;;) {
+        if (G.autoBattle && G.autoBattle.active(b)) { const r = yield* G.autoBattle.turn(this, b); if (r) return r; } // AUTO: picks the move
         this.box = { lines: F.wrap('What will ' + m.name + ' do?', 150), chars: 999, waiting: false };
         const act = yield* this.gridMenu(items, this.lastAction || 0);
         if (act < 0) continue;
@@ -344,6 +347,12 @@
       for (;;) {
         yield;
         const I = G.input, Pt = G.pointer;
+        // AUTO battle toggle: SELECT or a tap on the AUTO pill; turning it on hands this turn to AUTO
+        if (menu.kind === 'action' && G.autoBattle && this.b && G.autoBattle.usable(this.b) && (I.pressed.select || G.autoBattle.tapped())) {
+          G.autoBattle.toggle();
+          if (G.autoBattle.on) { this.menu = null; return -2; }
+          continue;
+        }
         if (Pt && (Pt.moved || Pt.pressed) && Pt.inside) { // hover/tap a cell; the click arrives as A
           const i = items.findIndex((_, k) => Pt.in(186 + 8 + (k % 2) * 58, 136 + 6 + Math.floor(k / 2) * 15, 58, 15));
           if (i >= 0) menu.sel = i; else if (Pt.pressed) Pt.consume();

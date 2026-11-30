@@ -10,7 +10,7 @@
     G.engine.push(ow);
     ow.load(G.state.map, G.state.x, G.state.y, G.state.dir);
     const S = G.state; // analytics (src/game/analytics.js): a fresh adventure, or a save picked up again
-    if (G.track && !param('map')) G.track(S.party.length || S.playTime ? 'continue' : 'new_game', { name: S.name, rival: S.rival, face: (S.look && S.look.face) || 'm', hof: (S.hallOfFame || []).length });
+    if (G.track && !param('map') && !param('autosim')) G.track(S.party.length || S.playTime ? 'continue' : 'new_game', { name: S.name, rival: S.rival, face: (S.look && S.look.face) || 'm', hof: (S.hallOfFame || []).length });
     return ow;
   };
   G.boot = function () {
@@ -31,6 +31,7 @@
       return;
     }
     if (param('fxdemo') && G.vfx && G.vfx.demo) { G.startGame(st); G.spawnScript(G.vfx.demo(param('mon'), param('foe')), 'fxdemo'); return; } // ?fxdemo=1: battle VFX test loop
+    if (param('autosim') && G.autoBattle) { st.map = m || 'PalletTown'; if (!m) { st.x = 5; st.y = 6; } G.startGame(st); G.spawnScript(G.autoBattle.runSim(), 'autosim'); return; } // ?autosim=1: AUTO battle showcase loop
     if (G.titleScreen && !m && !window.HEADLESS) { (G.playIntro || G.titleScreen)(); return; }
     G.startGame(st);
     // dev helpers: ?battle=SPECIES&lv=N starts a wild battle with a sample party; ?hour=H forces time of day

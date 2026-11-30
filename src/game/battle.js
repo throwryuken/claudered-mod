@@ -151,6 +151,7 @@
           return { type: 'item' };
         }
         if (act.type === 'run') return act;
+        if (act.type === 'end') return { type: 'fled' }; // the AUTO showcase skipping to its next battle
         if (act.type === 'safari') {
           const r = yield* this.safariAction(act.what);
           if (r) return { type: r };
