@@ -61,7 +61,7 @@ const settle = (G, task, maxF, pressA) => { for (let f = 0; f < (maxF || 20000) 
   const { G } = boot('?map=PalletTown&x=5&y=6');
   const D = {}; for (const o of G.qol.OPTS) if (o.key) D[o.key] = G.qol.get(o.key);
   ok('defaults: QoL on, difficulty changers off', D.textSpeed === 3 && D.battleStyle === 'set' && D.moveInfo && D.easyEscape && D.holdSkip && D.easyHM && D.repelPrompt && D.bigBag && D.tradeEvo && D.autosave && D.pcAnywhere && D.fastBike
-    && D.noEncounters === false && D.expShare === true && D.levelScale === undefined && D.alwaysRun === false && D.battleSpeed === 1 && D.hpBars === 'fast', JSON.stringify(D));
+    && D.noEncounters === false && D.expShare === true && D.levelScale === 'off' && D.alwaysRun === false && D.battleSpeed === 1 && D.hpBars === 'fast', JSON.stringify(D));
 }
 
 // ---------- old save ----------

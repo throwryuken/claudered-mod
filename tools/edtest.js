@@ -1,5 +1,5 @@
 // THROWRYUKEN EDITION checks: title badge, 8 moves, the battle start menu (even in AUTO), CATCH + sure catches,
-// POKéMON CENTER door heal, original levels (no scaling) and the always-on, full-share EXP. SHARE.   node tools/edtest.js [shots-dir]
+// POKéMON CENTER door heal, LEVEL SCALING (DEFAULT / NORMAL / HARD), bigger touch targets and the always-on, full-share EXP. SHARE.   node tools/edtest.js [shots-dir]
 'use strict';
 const fs = require('fs'), path = require('path');
 const H = require('./headless.js');
@@ -233,34 +233,112 @@ const EIGHT = ['THUNDERBOLT', 'EMBER', 'DIG', 'QUICK_ATTACK', 'THUNDER_WAVE', 'A
   ok('moving inside the CENTER does not re-heal (only the door does)', a.hp === 1);
 }
 
-// ---------- 5. original levels (LEVEL SCALING removed) ----------
+// ---------- 5. LEVEL SCALING: DEFAULT (original levels) / NORMAL / HARD ----------
 {
   const { G, ctx } = boot();
-  ok('no LEVEL SCALING setting', !G.qol.OPTS.some(o => o.key === 'levelScale') && G.qol.get('levelScale') === undefined);
-  ok('no scaling code left', !G.qol.scaleWild && !G.qol.scaleParty && !G.qol.scaleTarget);
-  G.state.party = [new G.Mon('MEWTWO', 90), new G.Mon('PIKACHU', 80)]; // a strong team must not change anything
-  for (const cls of ['BROCK', 'MISTY', 'YOUNGSTER', 'LANCE', 'RIVAL1']) {
+  const o = G.qol.OPTS.find(x => x.key === 'levelScale');
+  ok('SETTINGS has LEVEL SCALING DEFAULT / NORMAL / HARD', o && o.labels.join('/') === 'DEFAULT/NORMAL/HARD');
+  ok('DEFAULT is the default', G.qol.get('levelScale') === 'off');
+  G.state.party = [new G.Mon('PIKACHU', 40), new G.Mon('PIDGEY', 20), new G.Mon('RATTATA', 30)]; // average 30, top 40
+  for (const cls of ['BROCK', 'MISTY', 'YOUNGSTER', 'RIVAL1']) {
     const want = (G.DATA.parties[cls] || [])[0] || [], got = G.makeTrainerParty(cls, 1);
-    ok(cls + ': original levels and species', got.map(m => m.level + m.species).join() === want.map(([l, sp]) => l + sp).join(), got.map(m => m.species + ' ' + m.level).join(', '));
+    ok('DEFAULT: ' + cls + ' has the original levels and species', got.map(m => m.level + m.species).join() === want.map(([l, sp]) => l + sp).join(), got.map(m => m.species + ' ' + m.level).join(', '));
   }
-  const task = G.spawnScript(G.startWildBattle('RATTATA', 3));
-  const s = toMenu(G);
-  ok('a wild battle keeps its original level and species', s && s.b.mon(s.b.e).level === 3 && s.b.mon(s.b.e).species === 'RATTATA', s && s.b.mon(s.b.e).species + ' Lv' + s.b.mon(s.b.e).level);
+  const lv = mode => { G.qol.set('levelScale', mode); const out = []; for (let i = 0; i < 60; i++) out.push(G.qol.scaleWild('PIDGEY', 3)[1]); return out; };
+  const off = lv('off'), mild = lv('mild'), full = lv('full');
+  ok('DEFAULT: wild levels unchanged', off.every(x => x === 3));
+  ok('NORMAL: wild levels 1-3 under the team average (27-29)', mild.every(x => x >= 27 && x <= 29), Math.min(...mild) + '-' + Math.max(...mild));
+  ok('HARD: wild levels 0-2 under the top level (38-40)', full.every(x => x >= 38 && x <= 40), Math.min(...full) + '-' + Math.max(...full));
+  G.qol.set('levelScale', 'mild');
+  ok('never below the normal level', G.qol.scaleWild('MEWTWO', 70)[1] === 70);
+  ok('a scaled-up POKéMON shows up evolved (PIDGEY at 27+ -> PIDGEOTTO)', G.qol.scaleWild('PIDGEY', 3)[0] === 'PIDGEOTTO');
+  const raw = G.makeTrainerParty('BROCK', 1, true), sc = G.makeTrainerParty('BROCK', 1);
+  ok('NORMAL: trainer teams move up together, ace at the team average', Math.max(...sc.map(m => m.level)) === 30 && sc.length === raw.length, raw.map(m => m.level).join('/') + ' -> ' + sc.map(m => m.species + ' ' + m.level).join('/'));
+  ok('...keeping their spread and signature moves (ONIX keeps BIDE)', sc[1].level - sc[0].level === raw[1].level - raw[0].level && sc[sc.length - 1].moves.some(x => x.id === 'BIDE'));
+  G.qol.set('levelScale', 'full');
+  ok('HARD: the ace is your top level + 1', Math.max(...G.makeTrainerParty('BROCK', 1).map(m => m.level)) === 41);
+  G.qol.set('levelScale', 'mild');
+  ok('a tougher team than you stays as it is', G.makeTrainerParty('LANCE', 1).map(m => m.level).join() === G.makeTrainerParty('LANCE', 1, true).map(m => m.level).join());
+  const task = G.spawnScript(G.startWildBattle('RATTATA', 3)); const s1 = toMenu(G);
+  ok('NORMAL: a live wild battle uses the scaled level', s1 && s1.b.mon(s1.b.e).level >= 27, s1 && s1.b.mon(s1.b.e).species + ' Lv' + s1.b.mon(s1.b.e).level);
   G.autoBattleText = true; settle(G, task, 30000, true); G.autoBattleText = false;
-  // a save (and saved prefs) from the scaling build still load; the old key is dropped
-  G.state.options.levelScale = 'full'; G.saveGame();
-  ctx.localStorage.setItem('claudered_qol_prefs', JSON.stringify({ levelScale: 'full', textSpeed: 2 }));
-  const ld = G.loadSave(); ok('a save with LEVEL SCALING in it still loads', !!ld && ld.party.length === 2);
-  G.startGame(ld); run(G, 5);
-  ok('...and the old setting is dropped', G.state.options.levelScale === undefined);
-  ok('a new game ignores it in saved preferences too', G.newState().options.levelScale === undefined);
-  // the SETTINGS screen (EXP. SHARE row highlighted)
-  G.state.options.levelScale = undefined;
+  const t2 = G.spawnScript(G.startWildBattle('RATTATA', 3, { noScale: true })); const s2 = toMenu(G);
+  ok('noScale / link (pvp) battles are never scaled', s2 && s2.b.mon(s2.b.e).level === 3);
+  G.autoBattleText = true; settle(G, t2, 30000, true); G.autoBattleText = false;
+  G.qol.set('levelScale', 'off');
+  const t3 = G.spawnScript(G.startWildBattle('RATTATA', 3)); const s3 = toMenu(G);
+  ok('DEFAULT: a live wild battle keeps its original level and species', s3 && s3.b.mon(s3.b.e).level === 3 && s3.b.mon(s3.b.e).species === 'RATTATA');
+  G.autoBattleText = true; settle(G, t3, 30000, true); G.autoBattleText = false;
+  // old saves: the ed1 key maps OFF -> DEFAULT, MILD -> NORMAL, FULL -> HARD; a save without it (be281f7) gets DEFAULT
+  const load = (optVal, prefVal) => {
+    const st = JSON.parse(ctx.localStorage.getItem('pkmn_pixel_red_save') || 'null') || (G.saveGame(), JSON.parse(ctx.localStorage.getItem('pkmn_pixel_red_save')));
+    if (optVal === undefined) delete st.options.levelScale; else st.options.levelScale = optVal;
+    ctx.localStorage.setItem('pkmn_pixel_red_save', JSON.stringify(st));
+    if (prefVal === undefined) ctx.localStorage.removeItem('claudered_qol_prefs'); else ctx.localStorage.setItem('claudered_qol_prefs', JSON.stringify({ levelScale: prefVal }));
+    const ld = G.loadSave(); if (!ld) return 'nosave'; G.startGame(ld); run(G, 3); return G.state.options.levelScale;
+  };
+  G.saveGame();
+  ok('an old save with OFF loads as DEFAULT', load('off') === 'off');
+  ok('an old save with MILD loads as NORMAL', load('mild') === 'mild');
+  ok('an old save with FULL loads as HARD', load('full') === 'full');
+  ok('a save without the key (be281f7) loads as DEFAULT', load(undefined) === 'off');
+  ok('a junk value falls back to DEFAULT', load('banana') === 'off');
+  ok('label-style values map too (HARD -> HARD)', load('HARD') === 'full');
+  ctx.localStorage.removeItem('claudered_qol_prefs');
+  G.qol.set('levelScale', 'off');
+  // the SETTINGS screen, LEVEL SCALING highlighted
   const sm = G.spawnScript(G.optionsMenu()); run(G, 3); const S = top(G);
-  const idx = S.rows.findIndex(o => o.key === 'expShare'); S.sel = idx; S.follow(); run(G, 2);
+  const idx = S.rows.findIndex(x => x.key === 'levelScale'); S.sel = idx; S.follow(); run(G, 2);
   if (SHOTS) H.shot(G, SHOTS + '/ed_settings.png', 2);
-  ok('SETTINGS opens without a LEVEL SCALING row', S.rows.every(o => o.key !== 'levelScale') && idx >= 0);
+  H.tap(G, 'a', 4); ok('A cycles DEFAULT -> NORMAL', G.qol.get('levelScale') === 'mild');
+  H.tap(G, 'a', 4); ok('...-> HARD', G.qol.get('levelScale') === 'full');
+  H.tap(G, 'a', 4); ok('...-> DEFAULT', G.qol.get('levelScale') === 'off');
   H.tap(G, 'b', 4); run(G, 4);
+}
+
+// ---------- touch screens: bigger targets (Code Stress CR-2 / CR-3) ----------
+{
+  const { G } = boot('?map=Route1&x=10&y=20');
+  const R = G.MOVE_GRID;
+  const desk = [0, 1, 2, 3, 4, 5, 6, 7].map(i => R.rect(i));
+  ok('desktop keeps the approved compact 2x4 box', R.fy === 126 && R.fh === 52 && R.dy === 11 && !R.big && desk.every(r => r[3] === 11));
+  G.touchUI = true;
+  const rs = [0, 1, 2, 3, 4, 5, 6, 7].map(i => R.rect(i));
+  ok('touch: the same 2x4 grid, rows 26 px tall (about 41 CSS px on a 844x390 phone, 43 on a Fold cover)', R.big && R.dy === 26 && rs.every(r => r[3] >= 26 && r[2] >= 100), rs.map(r => r[2] + 'x' + r[3]).join(' '));
+  const overlap = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+  ok('touch: move hit boxes never overlap each other', rs.every((a, i) => rs.every((b, j) => i === j || !overlap(a, b))));
+  ok('touch: the box stays on screen', R.fy + R.fh <= 180 && R.fx + R.fw <= 220);
+  G.state.party = [new G.Mon('PIKACHU', 30, { moves: EIGHT })];
+  G.bag.add('POKE_BALL', 3);
+  const task = G.spawnScript(G.startWildBattle('GYARADOS', 22));
+  const sc = toMenu(G);
+  const ar = sc.menu.rects();
+  ok('touch: start-menu hit boxes are at least 29 px tall and 46 wide', ar.every(r => r[3] >= 29 && r[2] >= 46), ar.map(r => r[2] + 'x' + r[3]).join(' '));
+  ok('touch: start-menu hit boxes never overlap', ar.every((a, i) => ar.every((b, j) => i === j || !overlap(a, b))));
+  if (SHOTS) H.shot(G, SHOTS + '/ed_touch_start.png', 3);
+  // tap CATCH's top edge (above the box) and BAG near the screen edge: both register
+  G.input.injected.pointer = { x: ar[1][0] + 5, y: ar[1][1] + 2 }; run(G, 2);
+  ok('touch: a tap high above CATCH still picks CATCH', sc.menu.sel === 1, sc.menu.sel);
+  G.input.injected.pointer = { x: 318, y: 120 }; run(G, 2);
+  ok('touch: a tap at the far right picks BAG', sc.menu.sel === 2, sc.menu.sel);
+  G.input.injected.pointer = null; sc.menu.sel = 0; run(G, 1);
+  // FIGHT by tap, then a quick second tap on the same spot must not use a move (the double-tap fix)
+  const f = ar[0]; const fx = f[0] + f[2] / 2, fy = f[1] + f[3] / 2;
+  G.input.injected.pointer = { x: fx, y: fy, click: true }; run(G, 2);
+  ok('touch: tapping FIGHT opens the big move box', sc.menu && sc.menu.kind === 'moves');
+  const before = sc.b.mon(sc.b.p).moves.map(x => x.pp).join();
+  G.input.injected.pointer = { x: fx, y: fy, click: true }; run(G, 4);
+  ok('touch: a quick second tap on FIGHT does not use a move', sc.menu && sc.menu.kind === 'moves' && sc.b.mon(sc.b.p).moves.map(x => x.pp).join() === before);
+  G.input.injected.pointer = null; run(G, 20);
+  sc.menu.sel = 0; run(G, 2);
+  if (SHOTS) H.shot(G, SHOTS + '/ed_touch_moves.png', 3);
+  for (const k of [6, 3, 5]) { const r = rs[k]; G.input.injected.pointer = { x: r[0] + r[2] / 2, y: r[1] + r[3] - 2 }; run(G, 2); ok('touch: tapping near the bottom edge of cell ' + (k + 1) + ' picks it', sc.menu.sel === k, sc.menu.sel); }
+  G.input.injected.pointer = null;
+  G.input.injected.pointer = { x: rs[7][0] + 20, y: rs[7][1] + 10, click: true }; run(G, 3); G.input.injected.pointer = null;
+  let used = false; for (let i = 0; i < 400 && !used; i++) { if (sc.b.mon(sc.b.p).moves[7].pp < sc.b.mon(sc.b.p).moves[7].max) used = true; G.input.injected.a = i % 6 === 0; G.engine.step(); }
+  ok('touch: tapping SLAM uses SLAM', used);
+  G.autoBattleText = true; settle(G, task, 30000, true); G.autoBattleText = false;
+  G.touchUI = false;
 }
 
 // ---------- 6. EXP. SHARE always on ----------

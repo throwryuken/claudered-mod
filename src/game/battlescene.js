@@ -4,11 +4,25 @@
   const { Surface, hex, rgb, mix, hash2 } = G.gfx;
   const P = G.PAL, F = G.font, UI = () => G.ui;
   const INK = hex('#3a3a4c'), INK_SH = hex('#d6d4cc');
-  // the FIGHT box: up to 8 moves in 2 columns x 4 rows (index = row * 2 + column)
+  // the FIGHT box: up to 8 moves in 2 columns x 4 rows (index = row * 2 + column). Desktop: the approved compact box in
+  // the mid-size font. Touch screens: the same 2 x 4 grid, taller (26 px rows, about 40+ CSS px on a phone in
+  // landscape) in the main font, with hit boxes that fill each cell and run past the frame's outer edges.
+  const GRID_DESK = { fx: 3, fy: 126, fw: 214, fh: 52, x: 18, dx: 102, y: 133, dy: 11, big: false };
+  const GRID_TOUCH = { fx: 3, fy: 70, fw: 214, fh: 108, x: 20, dx: 102, y: 83, dy: 26, big: true };
   const MOVE_GRID = G.MOVE_GRID = {
-    fx: 3, fy: 126, fw: 214, fh: 52, x: 18, dx: 102, y: 133, dy: 11,
-    cell(i) { return { x: this.x + (i % 2) * this.dx, y: this.y + Math.floor(i / 2) * this.dy }; },
-    hit(i, Pt) { const c = this.cell(i); return Pt.in(c.x - 10, c.y - 3, this.dx, this.dy); },
+    get L() { return G.touchUI ? GRID_TOUCH : GRID_DESK; },
+    get fx() { return this.L.fx; }, get fy() { return this.L.fy; }, get fw() { return this.L.fw; }, get fh() { return this.L.fh; },
+    get x() { return this.L.x; }, get dx() { return this.L.dx; }, get y() { return this.L.y; }, get dy() { return this.L.dy; }, get big() { return this.L.big; },
+    cell(i) { const L = this.L; return { x: L.x + (i % 2) * L.dx, y: L.y + Math.floor(i / 2) * L.dy }; },
+    // [x, y, w, h] of slot i's hit box
+    rect(i) {
+      const L = this.L, c = this.cell(i), col = i % 2, row = Math.floor(i / 2);
+      if (!L.big) return [c.x - 10, c.y - 3, L.dx, L.dy];
+      const x0 = col ? L.fx + 2 + L.dx : 0, x1 = col ? L.fx + L.fw + 2 : L.fx + 2 + L.dx;
+      const top = L.fy + 4 + row * L.dy, y0 = row === 0 ? top - 16 : top, y1 = row === 3 ? 180 : top + L.dy;
+      return [x0, y0, x1 - x0, y1 - y0];
+    },
+    hit(i, Pt) { const r = this.rect(i); return Pt.in(r[0], r[1], r[2], r[3]); },
   };
   const E_POS = { x: 236, y: 78 }, P_POS = { x: 84, y: 134 };
   const TYPE_COL = {
@@ -357,8 +371,17 @@
       const at = i => ({ x: L.x + 16 + (i % cols) * L.cw + (cols === 2 ? 2 : 0), y: y + 8 + Math.floor(i / cols) * 15 });
       const GRAY = hex('#a8a8b4');
       if (off[sel]) sel = 0;
+      // hit boxes: on touch screens each cell fills its column, the top row reaches up past the box and the bottom row
+      // down to the screen's edge (about 46-60 CSS px tall on a phone in landscape); desktop keeps the text-sized boxes
+      const rect = i => {
+        const c = at(i);
+        if (!G.touchUI) return [c.x - 10, c.y - 2, L.cw, 15];
+        const col = i % cols, row = Math.floor(i / cols), x0 = col ? c.x - 10 : L.x, x1 = col === cols - 1 ? 320 : c.x - 10 + L.cw;
+        const y0 = row === 0 ? y - 24 : y + row * 15, y1 = row === rows - 1 ? 180 : y + (row + 1) * 15;
+        return [x0, y0, x1 - x0, y1 - y0];
+      };
       const menu = this.menu = {
-        kind: 'action', sel: sel || 0, done: false, result: -1, items, off,
+        kind: 'action', sel: sel || 0, done: false, result: -1, items, off, rects: () => items.map((_, i) => rect(i)),
         draw(s) {
           G.ui.frame(s, L.x, y, L.w, h);
           items.forEach((it, i) => {
@@ -387,7 +410,7 @@
           continue;
         }
         if (Pt && (Pt.moved || Pt.pressed) && Pt.inside) { // hover/tap a cell; the click arrives as A
-          const i = items.findIndex((_, k) => { const c = at(k); return Pt.in(c.x - 10, c.y - 2, L.cw, 15); });
+          const i = items.findIndex((_, k) => { const r = rect(k); return Pt.in(r[0], r[1], r[2], r[3]); });
           if (i >= 0 && !off[i]) menu.sel = i; else if (Pt.pressed) Pt.consume();
         }
         if (I.pressed.left) move(-1, 0); else if (I.pressed.right) move(1, 0);
@@ -411,10 +434,13 @@
           const info = G.qol && G.qol.get('moveInfo'); // QoL: names tinted by how well they work on the foe
           moves.forEach((mv, i) => {
             const c = R.cell(i);
-            const ef = info ? G.qol.moveEffect(b, mv.id) : null;
-            F.drawMid(s, G.moveName(mv.id), c.x, c.y, ef && ef.col ? hex(ef.col) : INK, INK_SH);
-            if (i === menu.swap && i !== menu.sel) F.drawMid(s, '▶', c.x - 8, c.y, hex('#9890b8')); // the move picked to swap
-            if (i === menu.sel) F.drawMid(s, '▶', c.x - 8 + ((Math.floor(self.t / 16) % 2) ? 1 : 0), c.y, INK, INK_SH);
+            const ef = info ? G.qol.moveEffect(b, mv.id) : null, col = ef && ef.col ? hex(ef.col) : INK;
+            const txt = R.big ? (str, x, y, cl, sh) => F.draw(s, str, x, y, cl, sh) : (str, x, y, cl, sh) => F.drawMid(s, str, x, y, cl, sh);
+            const ax = R.big ? 10 : 8, blink = (Math.floor(self.t / 16) % 2) ? 1 : 0;
+            if (R.big && i === menu.sel) s.rect(R.fx + 4 + (i % 2) * R.dx, c.y - 8, R.dx - 4, R.dy - 2, hex('#ece6d2')); // touch: the picked cell is shaded
+            txt(G.moveName(mv.id), c.x, c.y, col, INK_SH);
+            if (i === menu.swap && i !== menu.sel) txt('▶', c.x - ax, c.y, hex('#9890b8')); // the move picked to swap
+            if (i === menu.sel) txt('▶', c.x - ax + blink, c.y, INK, INK_SH);
           });
           const mv = moves[menu.sel], md = G.DATA.moves[mv.id];
           G.ui.frame(s, 220, 136, 96, 42, 'gray');
