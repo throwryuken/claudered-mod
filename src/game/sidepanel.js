@@ -42,7 +42,7 @@
       hpBar(s, tx, y + h - 7, x + w - 3 - tx, m); return;
     }
     s.blit(G.pokeSprite(m.species, 'front', 32), x + ((w - 32) >> 1), y + 2, fnt ? { alpha: 0.35 } : undefined);
-    txt(s, m.name.slice(0, 9), x + 3, y + 35, fnt ? C.dim : C.ink);
+    txt(s, m.name.slice(0, Math.max(9, Math.floor((w - 4) / 5))), x + 3, y + 35, fnt ? C.dim : C.ink);
     txt(s, fnt ? 'FNT' : 'L' + m.level, x + 3, y + 43, C.dim);
     hpBar(s, x + 3, y + h - 5, w - 6, m);
   }

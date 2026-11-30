@@ -22,7 +22,7 @@
     { key: 'battleStyle', label: 'SWITCH PROMPT', vals: ['set', 'shift'], labels: ['OFF', 'ON'], def: 'set', desc: 'Asks "Will you change POKéMON?" when a trainer sends out the next one.' },
     { key: 'expShare', label: 'EXP. SHARE', vals: [true], labels: ['ALWAYS ON'], def: true, locked: true, desc: 'Always on: every POKéMON in your team that hasn\'t fainted gets a full share of EXP.' },
     { key: 'levelScale', label: 'LEVEL SCALING', vals: ['off', 'mild', 'full'], labels: ['DEFAULT', 'NORMAL', 'HARD'], def: 'off', desc: 'DEFAULT: the original levels. NORMAL: foes keep up with your team\'s average level. HARD: with your top level.' },
-    { key: 'layout', label: 'SCREEN LAYOUT', vals: ['auto', 'phone', 'fold'], labels: ['AUTO', 'PHONE', 'FOLD/TABLET'], def: 'auto', desc: 'Touch screens. PHONE: controls beside the screen in landscape. FOLD/TABLET: screen on top, controls below. AUTO picks by screen shape.' },
+    { key: 'layout', label: 'SCREEN LAYOUT', vals: ['auto', 'phone', 'fold', 'landscape'], labels: ['AUTO', 'PHONE', 'FOLD/TABLET', 'LANDSCAPE'], def: 'auto', desc: 'Touch screens. PHONE: controls beside the screen in landscape. FOLD/TABLET: screen on top, controls below. LANDSCAPE: folds and tablets play sideways too. AUTO picks by screen shape.' },
     { key: 'easyEscape', label: 'ALWAYS ESCAPE', ...ON_OFF, def: true, desc: 'RUN always works in wild battles.' },
     { key: 'battleAnim', label: 'BATTLE ANIMATIONS', ...ON_OFF, def: true, desc: 'Show attack animations.' },
     { cat: 'EXPLORING' },
@@ -90,7 +90,7 @@
     // LEVEL SCALING keeps ed1's saved values: off = DEFAULT, mild = NORMAL, full = HARD; anything else falls back to DEFAULT
     const LS = { off: 'off', mild: 'mild', full: 'full', default: 'off', normal: 'mild', hard: 'full' }, ls = v => LS[String(v || '').toLowerCase()];
     O.levelScale = ls(O.levelScale) || ls(pr.levelScale) || 'off';
-    if (!['auto', 'phone', 'fold'].includes(O.layout)) O.layout = ['auto', 'phone', 'fold'].includes(pr.layout) ? pr.layout : 'auto';
+    if (!['auto', 'phone', 'fold', 'landscape'].includes(O.layout)) O.layout = ['auto', 'phone', 'fold', 'landscape'].includes(pr.layout) ? pr.layout : 'auto';
     O.qolv = 1;
     return S;
   }
