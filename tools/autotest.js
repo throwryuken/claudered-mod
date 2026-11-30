@@ -49,6 +49,7 @@ if (process.argv[2] !== 'fuzz') {
   for (let n = 0; n < N; n++) {
     const mk = () => { const m = new G.Mon(pick(species), 5 + Math.floor(Math.random() * 60), { dvs: { atk: rnd16(), def: rnd16(), spd: rnd16(), spc: rnd16() } }); m.moves = []; while (m.moves.length < 4) m.addMove(pick(moves)); return m; };
     G.state.party = [mk(), mk()];
+    G.state.bag = process.argv[5] === 'balls' ? [{ id: 'POKE_BALL', n: 3 }] : []; // 'balls': exercise catch-mode hand-backs too
     const wild = Math.random() < 0.6;
     const task = G.spawnScript(wild ? G.startWildBattle(pick(species), 5 + Math.floor(Math.random() * 60)) : G.startTrainerBattle(pick(Object.keys(G.DATA.parties).filter(k => G.DATA.parties[k].length)), 1));
     let f = 0;

@@ -202,7 +202,9 @@
   }
 
   // ---------------- the decision ----------------
-  function evaluate(b) {
+  // opt.catchMode: a wild foe we may want to catch; steer away from knocking it out (overkill) and toward the red zone
+  function evaluate(b, opt) {
+    const catchMode = !!(opt && opt.catchMode);
     const P = snap(b, b.p), E = snap(b, b.e);
     const mates = b.p.party.filter(m => m !== b.mon(b.p) && m.hp > 0).length;
     const cands = [];
@@ -235,6 +237,11 @@
           if (e === 'THRASH_PETAL_DANCE') score -= 15;
           if (e === 'RECOIL') score -= 3;
           if (e === 'OHKO') score -= 5; // prefer a surer line at equal value
+          if (catchMode) {
+            score -= a.pKO * 2500; // knocking it out loses the catch
+            const left = E.hp - a.dmg;
+            if (a.pKO < 0.25 && left > 0 && left * 5 <= E.maxhp) score += 400 * a.acc; // lands it in the red
+          }
           score += a.acc * 4 + 10 * Math.min(1, a.exp / Math.max(1, E.hp)); // ties go to the surer, harder hit
         }
       } else {
@@ -291,6 +298,15 @@
     }
     cands.sort((p, q) => q.score - p.score);
     let pick = cands[0];
+    if (catchMode) { // every attack would knock it out: stop and let the player throw a ball
+      const atk = cands.filter(c => c.kind === 'atk' && c.a && c.a.exp > 0);
+      if (atk.length && atk.every(c => c.a.pKO / Math.max(0.01, c.a.acc) >= 0.5)) return { stop: 'allKO', all: cands }; // (if it hits)
+    }
+    if (catchMode && pick.kind === 'atk' && pick.a) {
+      const left = E.hp - pick.a.dmg;
+      if (pick.a.pKO < 0.25 && left > 0 && left * 5 <= E.maxhp) pick.catchNote = 'Weakens it into the red to catch';
+      else if (cands.some(c => c !== pick && c.kind === 'atk' && c.a && c.a.pKO >= 0.5)) pick.catchNote = 'Holds back so it won\'t faint';
+    }
     if (!pick || pick.score <= -9000) return null; // nothing but leaving the battle: let the player decide
     return { slot: pick.slot, move: pick.id, reason: explain(pick, cands, P, E, b), all: cands };
   }
@@ -320,21 +336,34 @@
     if (outPP && !notes.length) notes.push(G.moveName(outPP.id) + ' out of PP');
     const resisted = cands.find(c => c.kind === 'atk' && c.a && c.a.mult > 0 && c.a.mult < 1 && c.md.power >= (md.power || 0) && c.id !== pick.id);
     if (resisted && !notes.length && pick.kind === 'atk' && pick.a && pick.a.mult >= 1) notes.push('avoids resisted ' + G.moveName(resisted.id));
+    if (pick.catchNote) return pick.catchNote;
     return notes.length ? notes[0].charAt(0).toUpperCase() + notes[0].slice(1) + ', ' + (pick.kind === 'atk' ? 'using ' + name : lead.charAt(0).toLowerCase() + lead.slice(1)) : lead;
   }
 
   // ---------------- on / off + UI ----------------
   const AB = G.autoBattle = {
     on: lsGet() === '1',
-    sim: null,
+    catch: (() => { try { return localStorage.getItem(LS_KEY + '_catch') !== '0'; } catch (e) { return true; } })(), // stop at red HP in wild battles
+    sim: null, debug: null,
     evaluate,
     set(v) { AB.on = !!v; lsSet(AB.on ? '1' : '0'); if (G.state && G.state.options) G.state.options.autoBattle = AB.on; if (G.sfx) G.sfx(AB.on ? 'select' : 'cursor'); },
     toggle() { AB.set(!AB.on); },
+    setCatch(v) { AB.catch = !!v; try { localStorage.setItem(LS_KEY + '_catch', AB.catch ? '1' : '0'); } catch (e) {} },
+    // the AUTO pill / SELECT cycles OFF -> AUTO + CATCH (stops at red HP in wild battles) -> AUTO -> OFF
+    cycle(b) {
+      if (!AB.on) { AB.setCatch(true); AB.set(true); if (b) b.autoCatchDone = false; }
+      else if (AB.catch) { AB.setCatch(false); if (G.sfx) G.sfx('cursor'); }
+      else AB.set(false);
+    },
+    hasBalls() { return !!(G.state && G.state.bag.some(x => /BALL$/.test(x.id) && x.id !== 'SAFARI_BALL' && x.n > 0)); },
+    // catch mode applies: a wild battle, a catchable foe, balls in the bag, and not already handed back this battle
+    catching(b) { return AB.on && AB.catch && b.wild && !b.safari && !b.o.noCatch && !b.autoCatchDone && AB.hasBalls(); },
+    bestBall() { const order = ['ULTRA_BALL', 'GREAT_BALL', 'POKE_BALL', 'MASTER_BALL']; return order.find(id => G.bag.count(id) > 0) || null; },
     usable(b) { return !!b && !b.safari && !b.o.pvp; },
     active(b) { return AB.on && AB.usable(b); },
     // battle text moves along on its own while AUTO runs
     flowing(sc) { return AB.on && sc && AB.usable(sc.b); },
-    PILL: { x: 284, y: 3, w: 33, h: 11 },
+    PILL: { x: 273, y: 3, w: 44, h: 11 },
     tapped() {
       const Pt = G.pointer, R = AB.PILL;
       if (Pt && Pt.pressed && Pt.inside && Pt.in(R.x, R.y, R.w, R.h)) { Pt.consume && Pt.consume(); return true; }
@@ -343,7 +372,20 @@
     // called from BattleScene.chooseAction: returns an action, or null to show the normal menu
     *turn(sc, b) {
       let r = null;
-      try { r = evaluate(b); } catch (e) { console.error(e); r = null; }
+      const catching = AB.catching(b), E = b.mon(b.e);
+      // catch mode: hand control back (once per battle) when the foe is in the red, before picking a move
+      const handBack = function* (text) {
+        b.autoCatchDone = true;
+        sc.autoInfo = { move: 'STOP', reason: text, t: 0 };
+        yield* sc.msg(text);
+        sc.lastAction = 2; // the cursor waits on ITEM
+        if (AB.sim) { const ball = AB.bestBall(); if (ball) return { type: 'item', item: ball }; } // the showcase throws for you
+        return null;
+      };
+      if (catching && E.hp > 0 && G.inRedZone(E)) return yield* handBack(b.label(b.e) + ' is in the red! Any BALL will catch it now.');
+      if (AB.debug) AB.debug.push({ catching, hp: E.hp, max: E.maxhp, balls: AB.hasBalls(), done: b.autoCatchDone });
+      try { r = evaluate(b, { catchMode: catching }); } catch (e) { console.error(e); r = null; }
+      if (r && r.stop) return yield* handBack('Any attack would knock out ' + b.label(b.e) + '! Catch it now?');
       if (!r) return null;
       const md = D().moves[r.move];
       b.p.v.autoSetup = md && !isDamaging(md) ? (b.p.v.autoSetup || 0) + 1 : 0;
@@ -356,7 +398,8 @@
         yield;
         const I = G.input;
         if (AB.sim && AB.sim.skip) return { type: 'end' };
-        if (AB.tapped() || I.pressed.select || (I.pressed.b && i > 6)) { if (!AB.sim) { AB.set(false); return null; } }
+        if (!AB.sim && (I.pressed.b && i > 6)) { AB.set(false); return null; }
+        if (!AB.sim && (AB.tapped() || I.pressed.select)) { AB.cycle(b); if (!AB.on) return null; if (!AB.catch && catching) break; }
         if (I.pressed.a && !AB.sim) break;
       }
       return { type: 'fight', slot: r.slot };
@@ -367,7 +410,14 @@
       const on = AB.on;
       s.rect(R.x, R.y, R.w, R.h, hex('#1a1c2c'));
       s.rect(R.x + 1, R.y + 1, R.w - 2, R.h - 2, on ? hex('#2f9e5a') : hex('#4a4e6a'));
-      F.drawSmall(s, 'AUTO', R.x + Math.round((R.w - F.measureSmall('AUTO')) / 2), R.y + 3, on ? hex('#f0fff0') : hex('#b8bcd8'));
+      const withBall = on && AB.catch, tw = F.measureSmall('AUTO') + (withBall ? 10 : 0), tx = R.x + Math.round((R.w - tw) / 2);
+      F.drawSmall(s, 'AUTO', tx, R.y + 3, on ? hex('#f0fff0') : hex('#b8bcd8'));
+      if (withBall) { // catch mode: a little POKé BALL (stops at red HP in wild battles)
+        const bx = tx + tw - 3, by = R.y + 5;
+        s.disc(bx, by, 3.5, hex('#1a1c2c')); s.disc(bx, by, 2.6, hex('#f8f8f8'));
+        for (let yy = -3; yy <= 0; yy++) for (let xx = -3; xx <= 3; xx++) if (xx * xx + yy * yy <= 7) s.pset(bx + xx, by + yy, hex('#e04848'));
+        s.rect(bx - 3, by, 7, 1, hex('#1a1c2c')); s.pset(bx, by, hex('#f8f8f8'));
+      }
       if (AB.sim) { // showcase tally next to the pill
         const S = AB.sim, t = 'W ' + S.w + '  L ' + S.l + (S.title ? '   ' + S.title : '');
         const w = F.measure(t) + 12, x = R.x - 4 - w, y = 2;
@@ -391,12 +441,14 @@
     { title: 'Low PP', mon: ['SQUIRTLE', 18, ['TACKLE', 'WATER_GUN', 'BUBBLE', 'TAIL_WHIP']], pp: { WATER_GUN: 1 }, foe: [['CHARMANDER', 16]] },
     { title: 'Ghost', mon: ['ARCANINE', 34, ['BITE', 'TAKE_DOWN', 'EMBER', 'FLAMETHROWER']], foe: [['HAUNTER', 30]] },
     { title: '4x weakness', mon: ['VENUSAUR', 36, ['LEECH_SEED', 'RAZOR_LEAF', 'SLEEP_POWDER', 'GROWTH']], foe: [['GOLEM', 36]] },
+    { title: 'Catch', catchMode: true, mon: ['CHARMANDER', 16, ['SCRATCH', 'EMBER', 'GROWL', 'LEER']], foe: [['PIDGEY', 12]] },
     { title: 'Legend', mon: ['MEWTWO', 60, ['PSYCHIC_M', 'SWIFT', 'RECOVER', 'AMNESIA']], foe: [['DRAGONITE', 58]] },
   ];
   AB.SCENES = SCENES;
   AB.runSim = function* (opts) {
     opts = opts || {};
-    AB.on = true; // the sim doesn't touch the saved toggle
+    AB.on = true; // the sim doesn't touch the saved toggles
+    const keepCatch = AB.catch;
     const S = AB.sim = { w: 0, l: 0, skip: false, title: '' };
     G.noEncounters = true;
     if (G.state && G.state.options) G.state.options.battleStyle = 'set';
@@ -410,15 +462,17 @@
       G.state.party = [me];
       const foes = sc.foe.map(([fs, fl, fm]) => new G.Mon(fs, fl, fm ? { moves: fm, ot: 'WILD' } : { ot: 'WILD' }));
       S.title = sc.title; S.skip = false;
+      AB.catch = !!sc.catchMode;
+      if (sc.catchMode) { if (G.bag.count('POKE_BALL') < 3) G.bag.add('POKE_BALL', 5); G.dexCaught && G.dexCaught(sc.foe[0][0]); }
       const o = sc.trainer
         ? { type: 'trainer', enemyParty: foes, trainer: { cls: 'COOLTRAINER_M', n: 1, displayName: 'COOLTRAINER', money: 0 }, trainerItems: [], noExp: true, noBlackout: true, noItems: true, transition: 'trainer' }
         : { type: 'wild', enemyParty: foes, noExp: true, noBlackout: true };
       const r = yield* G.runBattle(o);
-      if (r === 'win') S.w++; else if (r === 'lose') S.l++;
+      if (r === 'win' || r === 'caught') S.w++; else if (r === 'lose') S.l++;
       if (opts.onResult) opts.onResult(sc, r);
       for (let k = 0; k < 20; k++) yield;
     }
-    AB.sim = null;
+    AB.sim = null; AB.catch = keepCatch;
   };
   // tap / START anywhere during the sim skips to the next battle (picked up at the next AUTO decision)
   AB.simInput = function () {

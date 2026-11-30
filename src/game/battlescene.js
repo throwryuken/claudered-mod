@@ -349,7 +349,7 @@
         const I = G.input, Pt = G.pointer;
         // AUTO battle toggle: SELECT or a tap on the AUTO pill; turning it on hands this turn to AUTO
         if (menu.kind === 'action' && G.autoBattle && this.b && G.autoBattle.usable(this.b) && (I.pressed.select || G.autoBattle.tapped())) {
-          G.autoBattle.toggle();
+          G.autoBattle.cycle(this.b);
           if (G.autoBattle.on) { this.menu = null; return -2; }
           continue;
         }
@@ -421,6 +421,7 @@
       return r >= 0 ? ids[r] : null;
     }
     *askYesNo(q) {
+      if (G.autoBattle && G.autoBattle.sim) return false; // the AUTO showcase: no nicknames etc.
       this.box = { lines: F.wrap(q, 200), chars: 0 };
       while (this.box.chars < q.length) { this.box.chars += 2; yield; }
       const r = yield* G.engine.run(new G.ui.Menu(['YES', 'NO'], { x: 262, y: 88, w: 52 }));

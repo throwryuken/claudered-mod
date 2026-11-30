@@ -801,6 +801,7 @@
       yield* ui.msg(G.state.name + ' used ' + G.itemName(item) + '!');
       let caught = false, shakes = 0;
       if (item === 'MASTER_BALL') caught = true;
+      else if (this.wild && !this.safari && G.inRedZone(E)) caught = true; // HP in the red zone: any ball always catches
       else {
         const r1max = item === 'POKE_BALL' ? 256 : item === 'GREAT_BALL' ? 201 : 151;
         let r1 = rnd(r1max);
@@ -872,4 +873,5 @@
     }
   }
   G.Battle = Battle; G.newVol = newVol;
+  G.inRedZone = m => m.hp > 0 && m.hp * 5 <= m.maxhp; // the HP bar's red zone (20% or less), as drawn in battlescene.js
 })(window.G);
