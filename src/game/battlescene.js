@@ -428,10 +428,16 @@
           F.draw(s, tn, 268 - F.measure(tn) / 2, 160, P.white, G.gfx.shade(tc, -0.4));
         },
       };
+      // The 2x4 grid overlaps the FIGHT cell (slots 3 and 5). Ignore pointer
+      // input for a short settle so a double-tap on FIGHT does not instantly use a move.
+      let pointerLock = 15;
       for (;;) {
         yield;
         const I = G.input, n = moves.length, Pt = G.pointer;
-        if (Pt && (Pt.moved || Pt.pressed) && Pt.inside) {
+        if (pointerLock > 0) {
+          pointerLock--;
+          if (Pt && Pt.pressed) Pt.consume();
+        } else if (Pt && (Pt.moved || Pt.pressed) && Pt.inside) {
           const i = moves.findIndex((_, k) => MOVE_GRID.hit(k, Pt));
           if (i >= 0) menu.sel = i; else if (Pt.pressed) Pt.consume();
         }

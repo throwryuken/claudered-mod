@@ -114,6 +114,20 @@ const EIGHT = ['THUNDERBOLT', 'EMBER', 'DIG', 'QUICK_ATTACK', 'THUNDER_WAVE', 'A
   G.autoBattleText = true; settle(G, task, 30000, true); G.autoBattleText = false;
   ok('the battle finishes', task.done);
 }
+{ // a double-click on FIGHT must not use a move: FIGHT overlaps slots 3 and 5 of the 2x4 box
+  const { G } = boot('?map=Route1&x=10&y=20');
+  G.qol.set('levelScale', 'off'); G.qol.set('autoBattle', false);
+  G.state.party = [new G.Mon('PIKACHU', 30, { moves: EIGHT })];
+  const task = G.spawnScript(G.startWildBattle('GYARADOS', 22));
+  const sc = toMenu(G);
+  G.input.injected.pointer = { x: 190, y: 148, click: true }; run(G, 2);
+  ok('clicking FIGHT opens the move box', sc.menu && sc.menu.kind === 'moves');
+  const pp = sc.b.mon(sc.b.p).moves[3].pp;
+  G.input.injected.pointer = { x: 190, y: 148, click: true }; run(G, 4);
+  ok('a second click 2 frames later does not use the overlapping move (slot 3)', sc.menu && sc.menu.kind === 'moves' && sc.b.mon(sc.b.p).moves[3].pp === pp && sc.lastMove !== 3,
+    'menu=' + (sc.menu && sc.menu.kind) + ' last=' + sc.lastMove + ' pp ' + pp + '->' + sc.b.mon(sc.b.p).moves[3].pp);
+  G.autoBattleText = true; settle(G, task, 30000, true); G.autoBattleText = false;
+}
 { // enemy AI and link data use all 8
   const { G } = boot();
   const b = new G.Battle({ type: 'trainer', enemyParty: [new G.Mon('PIKACHU', 30, { moves: EIGHT })], trainer: { cls: 'COOLTRAINER_M', n: 1, displayName: 'X', money: 0 } });
