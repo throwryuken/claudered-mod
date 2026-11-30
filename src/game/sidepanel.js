@@ -294,6 +294,8 @@
   G.sidePanel = {
     state: P, refresh, pick, reorder, canReorder, select: t => { P.tab = t; if (t !== 'BATTLE') P.last = t; refresh(); }, tap: (x, y) => { const h = P.hits.find(([hx, hy, hw, hh]) => x >= hx && y >= hy && x < hx + hw && y < hy + hh); if (h) { h[4](); refresh(); } return !!h; },
     place(r) {
+      // a re-layout (rotation, fold / unfold, resize) cancels a drag in flight: its slots just moved
+      if (P.drag) { try { cv.releasePointerCapture(P.drag.id); } catch (e) {} P.drag = null; }
       if (!r) { P.on = false; cv.hidden = true; return; }
       P.on = true; cv.hidden = false; P.scale = r.scale; P.strip = !!r.strip; W = r.w ? Math.floor(r.w / r.scale) : 320;
       P.H = P.strip ? Math.max(30, Math.floor(r.h / r.scale)) : Math.max(60, Math.floor(r.h / r.scale));

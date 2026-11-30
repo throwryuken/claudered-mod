@@ -141,5 +141,6 @@
   const relayout = () => G.relayout && G.relayout();
   window.addEventListener('orientationchange', () => setTimeout(relayout, 250));
   if (window.visualViewport) visualViewport.addEventListener('resize', relayout);
+  if (window.matchMedia) { const mq = matchMedia('(orientation: portrait)'); if (mq.addEventListener) mq.addEventListener('change', relayout); else if (mq.addListener) mq.addListener(relayout); }
   if (window.screen && screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', () => setTimeout(relayout, 50)); // folding / unfolding
 })(window.G);
