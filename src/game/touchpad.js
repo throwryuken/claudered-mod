@@ -26,11 +26,16 @@
   const put = (e, cx, cy, w, h) => { e.style.left = Math.round(cx - w / 2) + 'px'; e.style.top = Math.round(cy - h / 2) + 'px'; e.style.width = Math.round(w) + 'px'; e.style.height = Math.round(h) + 'px'; };
 
   // SCREEN LAYOUT setting (?layout=phone|fold overrides): AUTO takes FOLD/TABLET when the window is near square or tablet-sized
-  const ql = (location.search.match(/[?&]layout=(auto|phone|fold)/) || [])[1];
-  G.touchLayout = function (vw, vh) {
+  const ql = (location.search.match(/[?&]layout=(auto|phone|fold|landscape)/) || [])[1];
+  G.layoutPref = function () {
     let m = ql || (G.qol && G.state ? G.qol.get('layout') : null);
     if (!m) try { m = (JSON.parse(localStorage.getItem('claudered_qol_prefs') || '{}') || {}).layout; } catch (e) {}
+    return m || 'auto';
+  };
+  G.touchLayout = function (vw, vh) {
+    const m = G.layoutPref();
     if (m === 'phone' || m === 'fold') return m;
+    if (m === 'landscape' && vw > vh) return 'phone'; // LANDSCAPE: folds / tablets held sideways get the PHONE landscape layout
     const lo = Math.min(vw, vh), hi = Math.max(vw, vh);
     return hi / lo < 1.5 || lo >= 600 ? 'fold' : 'phone';
   };
@@ -46,8 +51,9 @@
     const mode = G.touchLayout(vw, vh), portrait = vh >= vw, stacked = mode === 'fold' || portrait;
     const dpr = window.devicePixelRatio || 1, crisp = v => { const f = Math.floor(v * dpr) / dpr; return f >= v * 0.92 && f > 0 ? f : v; }; // whole device pixels per game pixel when that costs under 8%; pixelated scaling otherwise
     const dev = v => Math.round(v * dpr) / dpr;
-    try { if (window.ThrowryukenApp && ThrowryukenApp.setLayout && G.lastLayoutSent !== mode) { G.lastLayoutSent = mode; ThrowryukenApp.setLayout(mode); } } catch (e) {} // the Android app locks portrait for FOLD/TABLET
-    try { if (screen.orientation && screen.orientation.lock) { const p = screen.orientation.lock(mode === 'fold' ? 'portrait' : 'any'); if (p && p.catch) p.catch(() => {}); } } catch (e) {} // only honoured in fullscreen / installed apps
+    const lock = G.layoutPref() === 'landscape' ? 'landscape' : mode; // LANDSCAPE locks sideways even on a fold's inner screen
+    try { if (window.ThrowryukenApp && ThrowryukenApp.setLayout && G.lastLayoutSent !== lock) { G.lastLayoutSent = lock; ThrowryukenApp.setLayout(lock); } } catch (e) {} // the Android app locks: PHONE to landscape (either way round), FOLD/TABLET to portrait
+    try { if (screen.orientation && screen.orientation.lock) { const p = screen.orientation.lock(lock === 'fold' ? 'portrait' : 'landscape'); if (p && p.catch) p.catch(() => {}); } } catch (e) {} // only honoured in fullscreen / installed apps
     const hudOn = !!G.hud && (mode === 'fold' || !stacked); // FOLD/TABLET and PHONE landscape: a slim game HUD row replaces the site bar / icon pill // FOLD/TABLET: a slim game HUD takes the site bar's place (same height)
     const barH = G.pageBar ? G.pageBar.touchMode(hudOn ? 'hud' : stacked ? 'bar' : 'pill') : 0, HUDH = stacked ? barH : 22;
     if (G.hud && !hudOn) G.hud.place(null);
@@ -84,16 +90,29 @@
       // PHONE landscape: the controls keep their size; a slim HUD row on top, the screen under it taking the whole gap
       // between the controls, and the TEAM strip (sidepanel.js) in the space left under the screen
       const col0 = clamp(vw * 0.2, 118, 210) - 8;
-      const D = clamp(Math.min(col0 * 0.84, vh * 0.46), 90, 168), R = D * 0.4;
+      let D = clamp(Math.min(col0 * 0.84, vh * 0.46), 90, 168), R = D * 0.4;
       const side = Math.max(D, R * 2.28) + 20; // room the D-pad / A+B column needs, edge margin included
       const top = sa.t + (hudOn ? HUDH + 2 : 0), STRIP = G.sidePanel ? 44 + 9 : 0; // the strip needs at least this much (plus the fan-project line)
-      const s = crisp(Math.min((vw - sa.l - sa.r - 2 * side) / GW, (vh - top - sa.b - (STRIP ? STRIP + 6 : 0)) / GH));
+      const s1 = Math.min((vw - sa.l - sa.r - 2 * side) / GW, (vh - top - sa.b - (STRIP ? STRIP + 6 : 0)) / GH);
+      // near-square big screens (a fold's inner screen or a tablet on LANDSCAPE): the screen takes the full width and the
+      // controls drop into the band under it, either side of the TEAM strip
+      const s2 = STRIP ? Math.min((vw - sa.l - sa.r - 16) / GW, (vh - top - sa.b - 13 - Math.max(150, STRIP + 100)) / GH) : 0, wide = s2 > s1 * 1.2;
+      const s = crisp(wide ? s2 : s1);
       w = GW * s; h = GH * s; x = dev((vw - w) / 2 + (sa.l - sa.r) / 2);
       y = dev(STRIP ? top : (vh - h) / 2 + (sa.t - sa.b) / 2);
       if (hudOn) G.hud.place({ x: 0, y: sa.t, w: vw, h: HUDH, scale: 2 });
-      if (STRIP) { const sh = vh - sa.b - 13 - (y + h + 4); /* the fan-project line stays visible under it */ G.sidePanel.place({ x, y: y + h + 4, w, h: sh, scale: Math.min(s, sh / 40, w / 360), strip: true }); }
-      const cy = STRIP ? y + h / 2 : vh * 0.5;
-      const lx = (sa.l + x) / 2, rx = (x + w + vw - sa.r) / 2, col = x - sa.l;
+      const b0 = y + h + 4, bh = vh - sa.b - 13 - b0; // under the screen; the fan-project line stays visible below
+      let cy, lx, rx, col;
+      if (wide) {
+        D = clamp(Math.min(col0 * 0.84, bh - 84), 80, 168); R = D * 0.4;
+        const sd = Math.max(D, R * 2.28) + 24, sw = vw - sa.l - sa.r - 2 * sd, sc = Math.min(s, bh / 40, sw / 360);
+        G.sidePanel.place({ x: dev(sa.l + sd), y: b0, w: sw, h: Math.min(bh, 58 * sc), scale: sc, strip: true });
+        cy = b0 + Math.max(D / 2 + 4, (bh - 40) / 2 + 4); /* thumb height, centred in the band */ lx = sa.l + sd / 2; rx = vw - sa.r - sd / 2; col = sd;
+      } else {
+        if (STRIP) { const sc = Math.min(s, bh / 40, w / 360); G.sidePanel.place({ x, y: b0, w, h: Math.min(bh, 58 * sc), scale: sc, strip: true }); }
+        cy = STRIP ? y + h / 2 : vh * 0.5;
+        lx = (sa.l + x) / 2; rx = (x + w + vw - sa.r) / 2; col = x - sa.l;
+      }
       put(dpad, lx, cy, D, D);
       put(el('a'), rx + R * 0.64, cy - R * 0.42, R, R); put(el('b'), rx - R * 0.64, cy + R * 0.42, R, R);
       const py = Math.min(vh - sa.b - 20, cy + D / 2 + 28);
