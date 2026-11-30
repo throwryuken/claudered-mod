@@ -107,7 +107,7 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun setLayout(mode: String?) {
             val want = if (mode == "fold") ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-                       else ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+                       else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE // a regular phone, the Fold cover screen, and LANDSCAPE: always sideways (either way round)
             runOnUiThread { if (requestedOrientation != want) requestedOrientation = want }
         }
     }
