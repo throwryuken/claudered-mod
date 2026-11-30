@@ -43,11 +43,9 @@ THROWRYUKEN EDITION round (?v=ed1):
   last kind) and grays out in trainer, link and versus battles, on uncatchable POKéMON, and with no balls.
 - Every ball thrown at a wild POKéMON catches it (the SAFARI ZONE too). AUTO no longer stops to catch (the pill is ON/OFF).
 - Walking in a POKéMON CENTER's door heals the party (jingle + one line); a blackout returns to that town.
-- SETTINGS > LEVEL SCALING OFF / MILD (default) / FULL: wild POKéMON land 1-3 under the team's average level (MILD) or
-  0-2 under its top level (FULL); trainer teams shift up together so the ace reaches your average (MILD) or top + 1
-  (FULL). Never below the normal level; scaled POKéMON show up evolved if they're past their evolution level.
-  Link battles are never scaled.
-- EXP. SHARE is always on: the battler gets a full share, the rest of the team half (EXP.ALL no longer changes it).
+- Levels are Red's own (the LEVEL SCALING setting from ed1 was removed; saves that carry it still load).
+- EXP. SHARE is always on: every party member that hasn't fainted gets the same full share as the battler
+  (EXP.ALL no longer changes it).
 Test battles: ?map=PalletTown&mon=PIKACHU&plv=30&moves=THUNDERBOLT,EMBER,DIG,QUICK_ATTACK,THUNDER_WAVE,AGILITY,SURF,SLAM&battle=GYARADOS&lv=22
   (trainer: &trainer=BROCK&tn=1 instead of &battle=..., &balls=0 for no balls)
 Checks: node tools/edtest.js [shots-dir], node tools/catchtest.js

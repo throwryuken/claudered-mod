@@ -31,19 +31,19 @@ const settle = (G, task, maxF, pressA) => { for (let f = 0; f < (maxF || 20000) 
   tapA(G); ok('A changes the highlighted setting (BATTLE SPEED 1x -> 2x)', G.qol.get('battleSpeed') === 2);
   H.tap(G, 'right', 4); ok('RIGHT changes it too (2x -> 3x)', G.qol.get('battleSpeed') === 3);
   H.tap(G, 'left', 4); H.tap(G, 'left', 4); ok('LEFT goes back (-> 1x)', G.qol.get('battleSpeed') === 1);
-  // touch: tap the LEVEL SCALING row (select), tap again (change)
-  const idx = sc.rows.findIndex(o => o.key === 'levelScale');
+  // touch: tap the ALWAYS RUN row (select), tap again (change)
+  const idx = sc.rows.findIndex(o => o.key === 'alwaysRun');
   sc.sel = idx; sc.follow();
   const y = 26 + (idx - sc.top) * 14 + 4;
   G.input.injected.pointer = { x: 100, y, click: true }; run(G, 3);
-  ok('tap on the selected row changes it (LEVEL SCALING MILD -> FULL)', G.qol.get('levelScale') === 'full');
+  ok('tap on the selected row changes it (ALWAYS RUN OFF -> ON)', G.qol.get('alwaysRun') === true);
   const pr = JSON.parse(ctx.localStorage.getItem('claudered_qol_prefs'));
-  ok('settings saved to localStorage', pr && pr.levelScale === 'full');
+  ok('settings saved to localStorage', pr && pr.alwaysRun === true);
   H.tap(G, 'b', 4); run(G, 4);
   ok('B closes SETTINGS', t.done);
-  ok('settings live in the save data (state.options)', G.state.options.levelScale === 'full');
+  ok('settings live in the save data (state.options)', G.state.options.alwaysRun === true);
   const ns = G.newState();
-  ok('a new game starts with the last settings used', ns.options.levelScale === 'full' && ns.options.textSpeed === 3);
+  ok('a new game starts with the last settings used', ns.options.alwaysRun === true && ns.options.textSpeed === 3);
   // AUTO battle rows control G.autoBattle
   G.qol.set('autoBattle', true); ok('AUTO BATTLE setting drives the AUTO pill', G.autoBattle.on === true);
   ok('no AUTO catch-mode setting any more (CATCH is a command)', !G.qol.OPTS.some(o => o.key === 'autoCatch'));
@@ -61,7 +61,7 @@ const settle = (G, task, maxF, pressA) => { for (let f = 0; f < (maxF || 20000) 
   const { G } = boot('?map=PalletTown&x=5&y=6');
   const D = {}; for (const o of G.qol.OPTS) if (o.key) D[o.key] = G.qol.get(o.key);
   ok('defaults: QoL on, difficulty changers off', D.textSpeed === 3 && D.battleStyle === 'set' && D.moveInfo && D.easyEscape && D.holdSkip && D.easyHM && D.repelPrompt && D.bigBag && D.tradeEvo && D.autosave && D.pcAnywhere && D.fastBike
-    && D.noEncounters === false && D.expShare === true && D.levelScale === 'mild' && D.alwaysRun === false && D.battleSpeed === 1 && D.hpBars === 'fast', JSON.stringify(D));
+    && D.noEncounters === false && D.expShare === true && D.levelScale === undefined && D.alwaysRun === false && D.battleSpeed === 1 && D.hpBars === 'fast', JSON.stringify(D));
 }
 
 // ---------- old save ----------
@@ -143,7 +143,7 @@ const settle = (G, task, maxF, pressA) => { for (let f = 0; f < (maxF || 20000) 
   };
   const off = gain(false), on = gain(true);
   ok('EXP. SHARE is locked on: turning it off does nothing', G.qol.get('expShare') === true && off.join() === on.join(), off.join('/'));
-  ok('EXP. SHARE: battler full share, bench half', on[0] > 0 && on[1] === Math.floor(on[0] / 2) && on[2] === on[1], on.join('/'));
+  ok('EXP. SHARE: everyone gets the battler\'s full share', on[0] > 0 && on[1] === on[0] && on[2] === on[0], on.join('/'));
   G.bag.add('EXP_ALL', 1); const withAll = gain(true);
   ok('...the same with an EXP.ALL in the bag', withAll.join() === on.join(), withAll.join('/'));
 }

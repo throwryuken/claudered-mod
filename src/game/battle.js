@@ -738,11 +738,11 @@
       let base = Math.floor(E.sp.baseExp * E.level / 7);
       if (!this.wild) base = Math.floor(base * 1.5);
       const share = Math.max(1, Math.floor(base / (expAll ? parts.length * 2 : parts.length)));
-      // QoL EXP SHARE (src/game/qol.js), the modern rule: whoever battled keeps a full share, the rest of the team gets half
-      const share2 = !expAll && !!G.qol; // EXP. SHARE is always on: the rest of the team gets half
+      // QoL EXP SHARE (src/game/qol.js), always on: every party member that hasn't fainted gets the same full share as the battler
+      const share2 = !expAll && !!G.qol;
       const bench = share2 ? this.p.party.filter(m => m.hp > 0 && !parts.includes(m)) : [];
       const recips = expAll ? this.p.party.filter(m => m.hp > 0).map(m => [m, Math.max(1, Math.floor(base / 2 / this.p.party.filter(x => x.hp > 0).length)) + (parts.includes(m) ? share : 0)])
-        : parts.map(m => [m, share]).concat(bench.map(m => [m, Math.max(1, Math.floor(share / 2))]));
+        : parts.map(m => [m, share]).concat(bench.map(m => [m, share]));
       let benchSaid = false;
       for (const [m, amt0] of recips) {
         let amt = amt0;

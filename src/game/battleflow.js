@@ -253,11 +253,9 @@
   const LONE_IDX = { BROCK: 1, MISTY: 2, LT_SURGE: 3, ERIKA: 4, KOGA: 5, BLAINE: 7, SABRINA: 6, GIOVANNI: 8 };
   const TRAINER_ITEMS = { MISTY: ['X_DEFEND'], LT_SURGE: ['X_SPEED'], ERIKA: ['SUPER_POTION'], KOGA: ['X_ATTACK'], SABRINA: ['HYPER_POTION'], BLAINE: ['SUPER_POTION'], GIOVANNI: ['GUARD_SPEC'],
     LORELEI: ['SUPER_POTION'], BRUNO: ['X_DEFEND'], AGATHA: ['SUPER_POTION'], LANCE: ['HYPER_POTION'], RIVAL2: ['POTION'], RIVAL3: ['FULL_RESTORE'] };
-  G.makeTrainerParty = function (cls, n, raw) {
+  G.makeTrainerParty = function (cls, n) {
     const parties = G.DATA.parties[cls] || [];
-    let list = parties[n - 1] || parties[0] || [[5, 'RATTATA']];
-    if (!raw && G.qol && G.qol.scaleParty) list = G.qol.scaleParty(list); // LEVEL SCALING (src/game/qol.js)
-    const party = list.map(([lv, sp]) => new G.Mon(sp, lv, { ot: cls, otId: 1, dvs: { atk: 9, def: 8, spd: 8, spc: 8 } })); // Gen 1 trainer DVs
+    const party = (parties[n - 1] || parties[0] || [[5, 'RATTATA']]).map(([lv, sp]) => new G.Mon(sp, lv, { ot: cls, otId: 1, dvs: { atk: 9, def: 8, spd: 8, spc: 8 } })); // Gen 1 trainer DVs
     // special moves
     if (LONE_IDX[cls]) { for (const [idx, mv] of G.DATA.loneMoves) if (idx === LONE_IDX[cls] || (idx === Math.ceil(LONE_IDX[cls] / 2) && false)) {} }
     const lone = { BROCK: 'BIDE', MISTY: 'BUBBLEBEAM', LT_SURGE: 'THUNDERBOLT', ERIKA: 'MEGA_DRAIN', KOGA: 'TOXIC', SABRINA: 'PSYWAVE', BLAINE: 'FIRE_BLAST', GIOVANNI: 'FISSURE' }[cls];

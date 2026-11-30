@@ -20,8 +20,7 @@
     { key: 'hpBars', label: 'HP/EXP BARS', vals: ['normal', 'fast', 'instant'], labels: ['NORMAL', 'FAST', 'INSTANT'], def: 'fast', desc: 'How quickly the HP and EXP bars move.' },
     { key: 'moveInfo', label: 'MOVE INFO', ...ON_OFF, def: true, desc: 'FIGHT menu shows type matchups (green = super effective), power and accuracy.' },
     { key: 'battleStyle', label: 'SWITCH PROMPT', vals: ['set', 'shift'], labels: ['OFF', 'ON'], def: 'set', desc: 'Asks "Will you change POKéMON?" when a trainer sends out the next one.' },
-    { key: 'expShare', label: 'EXP. SHARE', vals: [true], labels: ['ALWAYS ON'], def: true, locked: true, desc: 'Always on: every POKéMON in your team earns EXP. The battler gets a full share, the rest half.' },
-    { key: 'levelScale', label: 'LEVEL SCALING', vals: ['off', 'mild', 'full'], labels: ['OFF', 'MILD', 'FULL'], def: 'mild', desc: 'Wild and trainer POKéMON keep up with your team. MILD: your average level. FULL: your top level.' },
+    { key: 'expShare', label: 'EXP. SHARE', vals: [true], labels: ['ALWAYS ON'], def: true, locked: true, desc: 'Always on: every POKéMON in your team that hasn\'t fainted gets a full share of EXP.' },
     { key: 'easyEscape', label: 'ALWAYS ESCAPE', ...ON_OFF, def: true, desc: 'RUN always works in wild battles.' },
     { key: 'battleAnim', label: 'BATTLE ANIMATIONS', ...ON_OFF, def: true, desc: 'Show attack animations.' },
     { cat: 'EXPLORING' },
@@ -80,6 +79,7 @@
       if (O.battleStyle === 'shift' || O.battleStyle === undefined) O.battleStyle = pr.battleStyle || 'set';
     }
     for (const o of OPTS) if (o.key && !o.ext && O[o.key] === undefined) O[o.key] = pr[o.key] !== undefined ? pr[o.key] : o.def;
+    delete O.levelScale; // LEVEL SCALING was removed (levels are Red's again); older saves may still carry it
     O.qolv = 1;
     return S;
   }
@@ -230,45 +230,6 @@
     })();
   }
   Q.centerHeal = centerHeal;
-
-  // ---------------- level scaling: wild and trainer POKéMON keep up with the party (never below their normal level) ----------------
-  function scaleTarget() {
-    const mode = get('levelScale'), P2 = (G.state && G.state.party) || [];
-    if (!mode || mode === 'off' || !P2.length || (G.autoBattle && G.autoBattle.sim)) return 0;
-    const lv = P2.map(m => m.level);
-    return mode === 'full' ? Math.max(...lv) : Math.round(lv.reduce((a, b) => a + b, 0) / lv.length);
-  }
-  // a POKéMON scaled up past its evolution level shows up evolved (level evolutions only)
-  function grownSpecies(sp, lv) {
-    for (let k = 0; k < 3; k++) {
-      const d = G.DATA.species[sp], e = d && (d.evos || []).find(x => x.type === 'level' && lv >= x.level && G.DATA.species[x.to]);
-      if (!e) break; sp = e.to;
-    }
-    return sp;
-  }
-  // wild: MILD lands 1-3 under the team's average, FULL 0-2 under its top level
-  function scaleWild(sp, lv, rand) {
-    const t = scaleTarget(); if (!t) return [sp, lv];
-    const r = rand || Math.random, full = get('levelScale') === 'full';
-    const want = t - (full ? Math.floor(r() * 3) : 1 + Math.floor(r() * 3));
-    const nl = Math.min(100, Math.max(lv, want));
-    return [nl > lv ? grownSpecies(sp, nl) : sp, nl];
-  }
-  // trainers: the whole team moves up together so the ace stays on top (MILD: ace at your average, FULL: ace at your top level + 1)
-  function scaleParty(list) {
-    const t = scaleTarget(); if (!t || !list.length) return list;
-    const top = Math.max(...list.map(([lv]) => lv)), shift = Math.max(0, t + (get('levelScale') === 'full' ? 1 : 0) - top);
-    if (!shift) return list;
-    return list.map(([lv, sp]) => { const nl = Math.min(100, lv + shift); return [nl, grownSpecies(sp, nl)]; });
-  }
-  Object.assign(Q, { scaleTarget, scaleWild, scaleParty, grownSpecies });
-  {
-    const oWild = G.startWildBattle;
-    G.startWildBattle = function* (species, level, opts) {
-      if (!(opts && (opts.noScale || opts.pvp))) [species, level] = scaleWild(species, level);
-      return yield* oWild.call(this, species, level, opts);
-    };
-  }
 
   // ---------------- the MOVE MANIAC (Viridian City POKéMON CENTER): remember or forget moves ----------------
   const TUTOR_ID = 'QOL_MOVE_MANIAC';

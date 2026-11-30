@@ -1,5 +1,5 @@
 // THROWRYUKEN EDITION checks: title badge, 8 moves, the battle start menu (even in AUTO), CATCH + sure catches,
-// POKéMON CENTER door heal, level scaling and the always-on EXP. SHARE.   node tools/edtest.js [shots-dir]
+// POKéMON CENTER door heal, original levels (no scaling) and the always-on, full-share EXP. SHARE.   node tools/edtest.js [shots-dir]
 'use strict';
 const fs = require('fs'), path = require('path');
 const H = require('./headless.js');
@@ -88,7 +88,6 @@ const EIGHT = ['THUNDERBOLT', 'EMBER', 'DIG', 'QUICK_ATTACK', 'THUNDER_WAVE', 'A
 }
 { // the battle move box: 2 x 4, keyboard and touch
   const { G } = boot('?map=Route1&x=10&y=20');
-  G.qol.set('levelScale', 'off');
   G.state.party = [new G.Mon('PIKACHU', 30, { moves: EIGHT })];
   const task = G.spawnScript(G.startWildBattle('GYARADOS', 22));
   const sc = toMenu(G);
@@ -116,7 +115,7 @@ const EIGHT = ['THUNDERBOLT', 'EMBER', 'DIG', 'QUICK_ATTACK', 'THUNDER_WAVE', 'A
 }
 { // a double-click on FIGHT must not use a move: FIGHT overlaps slots 3 and 5 of the 2x4 box
   const { G } = boot('?map=Route1&x=10&y=20');
-  G.qol.set('levelScale', 'off'); G.qol.set('autoBattle', false);
+  G.qol.set('autoBattle', false);
   G.state.party = [new G.Mon('PIKACHU', 30, { moves: EIGHT })];
   const task = G.spawnScript(G.startWildBattle('GYARADOS', 22));
   const sc = toMenu(G);
@@ -142,7 +141,6 @@ const EIGHT = ['THUNDERBOLT', 'EMBER', 'DIG', 'QUICK_ATTACK', 'THUNDER_WAVE', 'A
 // ---------- 2 + 3. the start menu, AUTO and CATCH ----------
 {
   const { G } = boot('?map=Route1&x=10&y=20');
-  G.qol.set('levelScale', 'off');
   G.autoBattle.set(true);
   G.state.party = [new G.Mon('PIKACHU', 30, { moves: EIGHT })];
   G.bag.add('POKE_BALL', 3); G.bag.add('GREAT_BALL', 2); G.bag.add('MASTER_BALL', 1);
@@ -164,7 +162,6 @@ const EIGHT = ['THUNDERBOLT', 'EMBER', 'DIG', 'QUICK_ATTACK', 'THUNDER_WAVE', 'A
 }
 { // CATCH: best ball, always catches, even a full-HP legendary
   const { G } = boot('?map=Route1&x=10&y=20');
-  G.qol.set('levelScale', 'off');
   G.state.party = [new G.Mon('PIKACHU', 30, { moves: EIGHT })];
   G.bag.add('POKE_BALL', 3); G.bag.add('GREAT_BALL', 2); G.bag.add('MASTER_BALL', 1);
   const old = G.receiveMon; G.receiveMon = function* () { return 'party'; };
@@ -189,7 +186,6 @@ const EIGHT = ['THUNDERBOLT', 'EMBER', 'DIG', 'QUICK_ATTACK', 'THUNDER_WAVE', 'A
 }
 { // CATCH grays out: trainer battles, no balls, uncatchable, link
   const { G } = boot('?map=Route1&x=10&y=20');
-  G.qol.set('levelScale', 'off');
   G.state.party = [new G.Mon('PIKACHU', 30, { moves: EIGHT })];
   G.bag.add('POKE_BALL', 5);
   const sc0 = new G.BattleScene({});
@@ -237,43 +233,33 @@ const EIGHT = ['THUNDERBOLT', 'EMBER', 'DIG', 'QUICK_ATTACK', 'THUNDER_WAVE', 'A
   ok('moving inside the CENTER does not re-heal (only the door does)', a.hp === 1);
 }
 
-// ---------- 5. level scaling ----------
+// ---------- 5. original levels (LEVEL SCALING removed) ----------
 {
-  const { G } = boot();
-  ok('LEVEL SCALING defaults to MILD', G.qol.get('levelScale') === 'mild');
-  G.state.party = [new G.Mon('PIKACHU', 40), new G.Mon('PIDGEY', 20), new G.Mon('RATTATA', 30)]; // average 30, top 40
-  const lv = mode => { G.qol.set('levelScale', mode); const out = []; for (let i = 0; i < 60; i++) out.push(G.qol.scaleWild('PIDGEY', 3)[1]); return out; };
-  const off = lv('off'), mild = lv('mild'), full = lv('full');
-  ok('OFF: wild levels unchanged', off.every(x => x === 3));
-  ok('MILD: wild levels 1-3 under the team average (27-29)', mild.every(x => x >= 27 && x <= 29), Math.min(...mild) + '-' + Math.max(...mild));
-  ok('FULL: wild levels 0-2 under the top level (38-40)', full.every(x => x >= 38 && x <= 40), Math.min(...full) + '-' + Math.max(...full));
-  G.qol.set('levelScale', 'mild');
-  ok('never below the normal level', G.qol.scaleWild('MEWTWO', 70)[1] === 70);
-  ok('a scaled-up POKéMON shows up evolved (PIDGEY at 29 -> PIDGEOTTO)', G.qol.scaleWild('PIDGEY', 3)[0] === 'PIDGEOTTO');
-  const raw = G.makeTrainerParty('BROCK', 1, true), sc = G.makeTrainerParty('BROCK', 1);
-  ok('trainer teams move up together: ace at the team average', Math.max(...sc.map(m => m.level)) === 30 && sc.length === raw.length, raw.map(m => m.level).join('/') + ' -> ' + sc.map(m => m.level).join('/'));
-  ok('...keeping their spread (ONIX still above GEODUDE)', sc[1].level - sc[0].level === raw[1].level - raw[0].level);
-  ok('...and their signature moves (ONIX keeps BIDE)', sc[sc.length - 1].moves.some(x => x.id === 'BIDE'));
-  G.qol.set('levelScale', 'full'); const fl = G.makeTrainerParty('BROCK', 1);
-  ok('FULL: the ace is your top level + 1', Math.max(...fl.map(m => m.level)) === 41);
-  G.qol.set('levelScale', 'off'); const of = G.makeTrainerParty('BROCK', 1);
-  ok('OFF: trainers as in Red', of.map(m => m.level).join() === raw.map(m => m.level).join());
-  G.qol.set('levelScale', 'mild');
-  const strong = G.makeTrainerParty('LANCE', 1);
-  ok('a tougher team than you stays as it is', strong.map(m => m.level).join() === G.makeTrainerParty('LANCE', 1, true).map(m => m.level).join());
-  // live: a wild battle through the encounter path is scaled
+  const { G, ctx } = boot();
+  ok('no LEVEL SCALING setting', !G.qol.OPTS.some(o => o.key === 'levelScale') && G.qol.get('levelScale') === undefined);
+  ok('no scaling code left', !G.qol.scaleWild && !G.qol.scaleParty && !G.qol.scaleTarget);
+  G.state.party = [new G.Mon('MEWTWO', 90), new G.Mon('PIKACHU', 80)]; // a strong team must not change anything
+  for (const cls of ['BROCK', 'MISTY', 'YOUNGSTER', 'LANCE', 'RIVAL1']) {
+    const want = (G.DATA.parties[cls] || [])[0] || [], got = G.makeTrainerParty(cls, 1);
+    ok(cls + ': original levels and species', got.map(m => m.level + m.species).join() === want.map(([l, sp]) => l + sp).join(), got.map(m => m.species + ' ' + m.level).join(', '));
+  }
   const task = G.spawnScript(G.startWildBattle('RATTATA', 3));
   const s = toMenu(G);
-  ok('a live wild battle uses the scaled level', s && s.b.mon(s.b.e).level >= 27, s && s.b.mon(s.b.e).species + ' Lv' + s.b.mon(s.b.e).level);
+  ok('a wild battle keeps its original level and species', s && s.b.mon(s.b.e).level === 3 && s.b.mon(s.b.e).species === 'RATTATA', s && s.b.mon(s.b.e).species + ' Lv' + s.b.mon(s.b.e).level);
   G.autoBattleText = true; settle(G, task, 30000, true); G.autoBattleText = false;
-  const t2 = G.spawnScript(G.startWildBattle('RATTATA', 3, { noScale: true })); const s2 = toMenu(G);
-  ok('noScale battles (and link battles) are left alone', s2 && s2.b.mon(s2.b.e).level === 3);
-  G.autoBattleText = true; settle(G, t2, 30000, true); G.autoBattleText = false;
-  // the setting row
+  // a save (and saved prefs) from the scaling build still load; the old key is dropped
+  G.state.options.levelScale = 'full'; G.saveGame();
+  ctx.localStorage.setItem('claudered_qol_prefs', JSON.stringify({ levelScale: 'full', textSpeed: 2 }));
+  const ld = G.loadSave(); ok('a save with LEVEL SCALING in it still loads', !!ld && ld.party.length === 2);
+  G.startGame(ld); run(G, 5);
+  ok('...and the old setting is dropped', G.state.options.levelScale === undefined);
+  ok('a new game ignores it in saved preferences too', G.newState().options.levelScale === undefined);
+  // the SETTINGS screen (EXP. SHARE row highlighted)
+  G.state.options.levelScale = undefined;
   const sm = G.spawnScript(G.optionsMenu()); run(G, 3); const S = top(G);
-  const idx = S.rows.findIndex(o => o.key === 'levelScale'); S.sel = idx; S.follow(); run(G, 2);
-  if (SHOTS) H.shot(G, SHOTS + '/ed_settings_scaling.png', 2);
-  ok('SETTINGS has LEVEL SCALING (OFF / MILD / FULL)', idx >= 0 && S.rows[idx].labels.join('/') === 'OFF/MILD/FULL');
+  const idx = S.rows.findIndex(o => o.key === 'expShare'); S.sel = idx; S.follow(); run(G, 2);
+  if (SHOTS) H.shot(G, SHOTS + '/ed_settings.png', 2);
+  ok('SETTINGS opens without a LEVEL SCALING row', S.rows.every(o => o.key !== 'levelScale') && idx >= 0);
   H.tap(G, 'b', 4); run(G, 4);
 }
 
@@ -289,7 +275,13 @@ const EIGHT = ['THUNDERBOLT', 'EMBER', 'DIG', 'QUICK_ATTACK', 'THUNDER_WAVE', 'A
   b.ui = { *msg() {}, *expBar() {}, *refresh() {}, *levelStats() {} }; b.participants.add(p[0]);
   drain(b.giveExp());
   const g = p.map((m, i) => m.exp - before[i]);
-  ok('every party member gains EXP', g.every(x => x > 0), g.join('/'));
+  ok('every party member gets a FULL share (same as the battler)', g[0] > 0 && g.every(x => x === g[0]), g.join('/'));
+  // fainted members get nothing; the rest still get the full share
+  const q = [new G.Mon('PIDGEY', 10), new G.Mon('RATTATA', 10), new G.Mon('ODDISH', 10)]; q[1].hp = 0; G.state.party = q;
+  const qb = q.map(m => m.exp), b2 = new G.Battle({ type: 'wild', enemyParty: [new G.Mon('GEODUDE', 12)] });
+  b2.ui = b.ui; b2.participants.add(q[0]); drain(b2.giveExp());
+  const g2 = q.map((m, i) => m.exp - qb[i]);
+  ok('a fainted member gets none, the others full', g2[1] === 0 && g2[0] > 0 && g2[2] === g2[0], g2.join('/'));
 }
 
 console.error = oe;
