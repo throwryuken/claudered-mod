@@ -42,7 +42,12 @@
     { key: 'bigBag', label: 'UNLIMITED BAG', ...ON_OFF, def: true, desc: 'The BAG holds any number of item kinds (normally 20). SORT BAG is in the item list.' },
     { key: 'tradeEvo', label: 'TRADE EVOLUTIONS', ...ON_OFF, def: true, desc: 'KADABRA, MACHOKE, GRAVELER and HAUNTER evolve at Lv 37. No trade needed.' },
     { cat: 'SAVING' },
-    { key: 'autosave', label: 'AUTOSAVE', ...ON_OFF, def: true, desc: 'Saves after battles and when you enter a town. Starts after your first manual SAVE.' },
+    { key: 'autosave', label: 'AUTOSAVE', ...ON_OFF, def: true, desc: 'Saves when you enter a town or city from a route. Starts after your first manual SAVE.' },
+    { cat: 'LEVY ST.' },
+    { link: 'updates', label: 'GET UPDATES', desc: 'Occasional emails from Levy St. on AI x gaming x consumer. Opens the sign-up box.' },
+    { link: 'guides', label: 'GUIDES', desc: 'POKéMON RED guides, POKéDEX and maps (opens the site).' },
+    { link: 'mail', label: 'CONTACT', desc: 'Email hello@levystreet.com.' },
+    { link: 'github', label: 'GITHUB', desc: 'The source code on GitHub.' },
     { done: true, label: 'DONE', desc: 'Back to the game. Your settings are saved with your game.' },
   ];
   const BY = {}; for (const o of OPTS) if (o.key) BY[o.key] = o;
@@ -210,6 +215,8 @@
     }
     return origTalk.apply(this, arguments);
   };
+  const isCity = n => !!n && /(Town|City|Island|Plateau)$/.test(n);
+  Q.isCity = isCity;
   const origMapLoad = G.Overworld.prototype.load;
   G.Overworld.prototype.load = function (name) {
     const prev = this.map && this.map.name;
@@ -218,8 +225,13 @@
       const m = knows('FLASH') || hmMon('FLASH');
       if (m) { this.flashed = true; G.spawnScript(G.say(m.name + ' used FLASH!\fThe cave lights up.'), 'flash'); }
     }
-    // autosave on walking into a town (not just stepping between its own buildings and streets)
-    if (prev && prev !== name && this.map.outdoor && /(Town|City|Island|Plateau)$/.test(name)) Q.pendingSave = true;
+    // AUTOSAVE only fires on entering a town or city from a route or another non-town map (walking in, or FLY / a warp
+    // from outside a town); leaving its own houses and shops, or moving between its streets, doesn't count
+    const lastOut = Q.lastOutdoorMap !== undefined ? Q.lastOutdoorMap : (G.state && G.state.lastOutdoor) || null;
+    if (this.map.outdoor) {
+      if (prev && prev !== name && isCity(name) && !isCity(lastOut)) Q.pendingSave = true;
+      Q.lastOutdoorMap = name;
+    }
     // walking in the door of a POKéMON CENTER heals the whole party: no talking to the nurse needed
     if (prev && prev !== name && /Pokecenter$/.test(name) && !/Pokecenter$/.test(prev) && G.state && G.state.party.length) G.spawnScript(centerHeal(), 'center_heal');
     return r;
@@ -327,17 +339,8 @@
   Q.moveManiac = moveManiac; Q.rememberable = rememberable;
 
   // ---------------- autosave ----------------
-  const origRunBattle = G.runBattle;
-  G.runBattle = function* (opts) {
-    const r = yield* origRunBattle.apply(this, arguments);
-    if (!(opts && opts.pvp)) Q.pendingSave = true;
-    return r;
-  };
-  // anything that starts battles through G.startWildBattle / startTrainerBattle closes over runBattle, so catch their end too
-  for (const k of ['startWildBattle', 'startTrainerBattle']) {
-    const o = G[k];
-    G[k] = function* () { const r = yield* o.apply(this, arguments); Q.pendingSave = true; return r; };
-  }
+  // only on entering a town or city (see the map-load hook above); battles no longer autosave. The save happens on the
+  // next calm frame (no script, menu, walk or fade), checked from preStep: no timer.
   let savedT = 0;
   function trySave() {
     if (!Q.pendingSave) return;
@@ -426,7 +429,7 @@
         let hit = -1;
         for (let k = 0; k < ROWS; k++) if (Pt.in(6, LIST_Y + k * ROW_H - 2, 308, ROW_H)) hit = this.top + k;
         if (hit >= 0 && this.rows[hit] && !this.rows[hit].cat) {
-          if (Pt.pressed) { Pt.consume(); if (hit === this.sel) { if (this.rows[hit].done) { this.done = true; return; } this.cycle(this.rows[hit], 1); } else this.sel = hit; }
+          if (Pt.pressed) { Pt.consume(); if (hit === this.sel) { if (this.rows[hit].done) { this.done = true; return; } if (this.rows[hit].link) { G.pageBar_open && G.pageBar_open(this.rows[hit].link); return; } this.cycle(this.rows[hit], 1); } else this.sel = hit; }
           else if (hit !== this.sel && Pt.moved) this.sel = hit;
         } else if (Pt.pressed) {
           // the scroll arrows
@@ -440,7 +443,7 @@
       if (I.repeat('down')) { this.move(1); this.follow(); }
       if (I.repeat('left')) this.cycle(o, -1);
       if (I.repeat('right')) this.cycle(o, 1);
-      if (I.pressed.a) { if (o.done) { this.done = true; G.sfx && G.sfx('select'); return; } this.cycle(o, 1); }
+      if (I.pressed.a) { if (o.done) { this.done = true; G.sfx && G.sfx('select'); return; } if (o.link) { G.sfx && G.sfx('select'); G.pageBar_open && G.pageBar_open(o.link); return; } this.cycle(o, 1); }
       if (I.pressed.b || I.pressed.start) { this.done = true; }
     }
     draw(s) {

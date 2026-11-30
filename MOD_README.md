@@ -28,7 +28,7 @@ Quality-of-life round (src/game/qol.js, ?v=qol1). START > SETTINGS holds every t
 - Text: FAST by default, HOLD A TO SKIP.
 - Pokémon/items: PC in the START menu, UNLIMITED BAG + SORT BAG (or START in the bag), DVs + stat EXP on the summary's
   STATS page, the MOVE MANIAC in Viridian's POKéMON CENTER (remember / forget moves, free), TRADE EVOLUTIONS at Lv 37,
-- Saving: AUTOSAVE after battles and on entering a town (after the first manual save; a SAVED tag shows).
+- Saving: AUTOSAVE on entering a town or city from a route (after the first manual save; a SAVED tag shows).
 - Gen 1 fix: GHOST moves now hit PSYCHIC 2x (Focus Energy and the 1/256 miss were already fixed in battle.js).
 Checks: node tools/qoltest.js [shots-dir]
 
@@ -64,6 +64,15 @@ THROWRYUKEN EDITION round (?v=ed1):
   SHIFT costs the turn). Outside battle, press and drag a member onto another slot to reorder the team (touch or mouse; drag
   is blocked in battle, where changing the lead is a switch). tools/paneltest.py checks it in Chrome. Redrawn on game events
   only (scenes, map loads, battle turns, HP bars, switches). The Android app gets the layout through ThrowryukenApp.setLayout.
+- FOLD/TABLET HUD row in place of the Levy St. bar (same 44 px, the game screen doesn't move): place name, money, the 8
+  badges (filled once won), POKéDEX SEEN / OWN, play time and a SAVED flash on every save. Redrawn on game events; the clock
+  and the flash run off the game's frame loop (no timers). SETTINGS > LEVY ST. keeps GET UPDATES / GUIDES / CONTACT / GITHUB.
+  PHONE landscape gets the same HUD row (in place of the icon pill), the screen moves up under it at the same size, and a
+  TEAM strip under the screen (6 slots: sprite, name, level, HP) taps and drags like the FOLD/TABLET TEAM tab.
+  PHONE portrait keeps the site bar and has no strip.
+- AUTOSAVE only on entering a town or city (PALLET, VIRIDIAN, PEWTER, CERULEAN, VERMILION, LAVENDER, CELADON, FUCHSIA,
+  SAFFRON, CINNABAR, INDIGO PLATEAU) from a route or other non-town map; leaving the town's own buildings, town-to-town
+  FLY and battles don't save. tools/autosavetest.js.
 - EXP. SHARE is always on: every party member that hasn't fainted gets the same full share as the battler
   (EXP.ALL no longer changes it).
 Test battles: ?map=PalletTown&mon=PIKACHU&plv=30&moves=THUNDERBOLT,EMBER,DIG,QUICK_ATTACK,THUNDER_WAVE,AGILITY,SURF,SLAM&battle=GYARADOS&lv=22

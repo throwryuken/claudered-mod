@@ -1,0 +1,31 @@
+// AUTOSAVE checks: it saves only on entering a town or city from a route or another non-town map; leaving a building
+// inside the town, moving around inside, other map changes and battles don't save.   node tools/autosavetest.js
+'use strict';
+let seed = 1; Math.random = () => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >>> 17; seed ^= seed << 5; seed >>>= 0; return seed / 4294967296; };
+const H = require('./headless.js');
+const G = H.loadGame({ search: '?map=Route1&x=10&y=20' }).G; G.boot();
+let fails = 0, n = 0;
+const ok = (label, cond, extra) => { n++; if (!cond) fails++; console.log((cond ? 'PASS ' : 'FAIL ') + label + (extra !== undefined ? '  (' + extra + ')' : '')); };
+const run = f => { for (let i = 0; i < f; i++) G.engine.step(); };
+let saves = 0; const os = G.saveGame; G.saveGame = function () { saves++; return os.apply(this, arguments); };
+G.state.party = [new G.Mon('PIKACHU', 30)]; G.state.everSaved = true; G.state.options.autosave = true;
+const go = (m, x, y) => { const s0 = saves; G.ow.load(m, x || 5, y || 5, 'down'); for (let i = 0; i < 600 && G.qol.pendingSave; i++) { run(10); if (G.engine.top() !== G.ow) H.tap(G, 'b', 4); } run(20); return saves - s0; };
+const M = G.MAPDATA.maps, cities = Object.keys(M).filter(k => G.qol.isCity(k) && (M[k].ts === 'overworld' || M[k].ts === 'plateau'));
+console.log('cities: ' + cities.join(', '));
+ok('Route1 -> PalletTown saves', go('PalletTown', 5, 5) === 1);
+ok('PalletTown -> a house -> back out does not save', go('RedsHouse1F', 3, 5) === 0 && go('PalletTown', 5, 6) === 0);
+ok('PalletTown -> Route1 does not save', go('Route1', 10, 30) === 0);
+ok('Route1 -> ViridianCity saves', go('ViridianCity', 20, 20) === 1);
+ok('ViridianCity -> Pokecenter -> back out does not save', go('ViridianPokecenter', 3, 7) === 0 && go('ViridianCity', 23, 27) === 0);
+ok('route -> route does not save', go('Route2', 5, 60) === 0 && go('Route22', 30, 5) === 0);
+ok('a cave or building off a route does not save', go('ViridianForest', 5, 5) === 0);
+ok('ViridianForest -> PewterCity saves (from a non-town map)', go('PewterCity', 15, 30) === 1);
+ok('town -> town directly (FLY between cities) does not save', go('CeruleanCity', 15, 15) === 0);
+go('Route3', 10, 5); G.state.party = [new G.Mon('MEWTWO', 70)]; G.autoBattleText = true; const s0 = saves; const t = G.spawnScript(G.startWildBattle('RATTATA', 2)); for (let f = 0; f < 20000 && !t.done; f++) { G.input.injected.a = f % 4 === 0; G.engine.step(); } G.input.injected.a = false; run(200); G.autoBattleText = false;
+ok('a battle does not autosave', saves === s0 && !G.qol.pendingSave && G.engine.top() === G.ow, [saves - s0, !!G.qol.pendingSave, G.engine.scenes.map(s => s.constructor.name).join('>')].join(' '));
+G.state.options.autosave = false; go('Route4', 5, 5);
+ok('AUTOSAVE OFF: entering a city does not save', go('CeruleanCity', 15, 30) === 0);
+G.state.options.autosave = true; G.state.everSaved = false; go('Route5', 10, 5);
+ok('before the first manual SAVE nothing autosaves', go('CeruleanCity', 15, 30) === 0);
+console.log(fails ? fails + ' FAILED of ' + n : 'all ' + n + ' passed');
+process.exit(fails ? 1 : 0);
