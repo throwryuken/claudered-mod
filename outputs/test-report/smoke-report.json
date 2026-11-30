@@ -1,0 +1,87 @@
+{
+  "url": "http://127.0.0.1:35465/index.html",
+  "ok": true,
+  "results": [
+    {
+      "label": "phone_landscape_844x390",
+      "boot": {
+        "title": "POK\u00e9MON THROWRYUKEN EDITION",
+        "hasG": true,
+        "hasInput": true,
+        "hasBridge": true,
+        "scenes": [
+          "Intro"
+        ],
+        "canvas": true
+      },
+      "back": {
+        "sawB": true,
+        "down": true,
+        "pressed": false,
+        "held": 4
+      },
+      "scenes_after_skip": [
+        "Title"
+      ],
+      "screenshot": "/workspace/claudered-mod/outputs/test-report/phone_landscape_844x390.png",
+      "persisted": "ok-phone_landscape_844x390",
+      "page_errors": [],
+      "console_errors": [],
+      "fail": []
+    },
+    {
+      "label": "fold_cover_landscape_882x344",
+      "boot": {
+        "title": "POK\u00e9MON THROWRYUKEN EDITION",
+        "hasG": true,
+        "hasInput": true,
+        "hasBridge": true,
+        "scenes": [
+          "Intro"
+        ],
+        "canvas": true
+      },
+      "back": {
+        "sawB": true,
+        "down": true,
+        "pressed": false,
+        "held": 2
+      },
+      "scenes_after_skip": [
+        "Title"
+      ],
+      "screenshot": "/workspace/claudered-mod/outputs/test-report/fold_cover_landscape_882x344.png",
+      "persisted": "ok-fold_cover_landscape_882x344",
+      "page_errors": [],
+      "console_errors": [],
+      "fail": []
+    },
+    {
+      "label": "fold_inner_823x707",
+      "boot": {
+        "title": "POK\u00e9MON THROWRYUKEN EDITION",
+        "hasG": true,
+        "hasInput": true,
+        "hasBridge": true,
+        "scenes": [
+          "Intro"
+        ],
+        "canvas": true
+      },
+      "back": {
+        "sawB": true,
+        "down": true,
+        "pressed": true,
+        "held": 1
+      },
+      "scenes_after_skip": [
+        "Title"
+      ],
+      "screenshot": "/workspace/claudered-mod/outputs/test-report/fold_inner_823x707.png",
+      "persisted": "ok-fold_inner_823x707",
+      "page_errors": [],
+      "console_errors": [],
+      "fail": []
+    }
+  ]
+}

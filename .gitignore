@@ -6,3 +6,17 @@ __pycache__/
 # build output and the local site database (tools/build_dist.js, tools/serve.py)
 dist/
 /data/
+
+# Android WebView wrapper (android/)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/
+android/captures/
+
+# Sideload APKs (upload to Drive, do not commit)
+outputs/*.APK
+outputs/*.apk
+outputs/*.idsig
+outputs/*.sha256

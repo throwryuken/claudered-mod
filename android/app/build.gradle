@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'com.throwryuken.pokemonthrowryuken'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.throwryuken.pokemonthrowryuken'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0.0'
+        resValue 'string', 'app_name', 'POKéMON THROWRYUKEN EDITION'
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Release signing keys live only on Jacob's PC (C:\\Users\\jacob\\Keys\\).
+            // This wrapper is debug-signed until a keystore exists there.
+        }
+        debug {
+            applicationIdSuffix ''
+            versionNameSuffix ''
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+    buildFeatures { buildConfig true }
+    // Keep game JS/HTML uncompressed so WebView can read them from assets reliably.
+    androidResources {
+        noCompress += ['html', 'js', 'css', 'png', 'svg', 'json', 'ico', 'webmanifest']
+    }
+    packagingOptions {
+        resources { excludes += ['META-INF/DEPENDENCIES', 'META-INF/LICENSE*', 'META-INF/NOTICE*'] }
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core-ktx:1.12.0'
+    implementation 'androidx.activity:activity-ktx:1.8.2'
+    implementation 'androidx.webkit:webkit:1.11.0'
+}
