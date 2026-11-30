@@ -330,7 +330,12 @@
         this.box = { lines, chars: 999, waiting: false };
         const off = b.safari ? [] : [false, !this.canCatch(b), false, false, false]; // CATCH grays out when it can't be used
         const act = yield* this.gridMenu(items, Math.min(this.lastAction || 0, items.length - 1), { cols: b.safari ? 2 : 3, off });
-        if (act === -3) { const i = this.queuedSwitch; this.queuedSwitch = null; if (i != null) return { type: 'switch', index: i }; continue; } // FOLD/TABLET TEAM tab (sidepanel.js): the normal switch, it costs the turn
+        if (act === -3) { // FOLD/TABLET TEAM tab (sidepanel.js): the PKMN menu opened on that POKéMON; SHIFT costs the turn as usual
+          const i = this.queuedSwitch; this.queuedSwitch = null; if (i == null) continue;
+          const idx = yield* this.partyMenu(false, i);
+          if (idx < 0) continue;
+          return { type: 'switch', index: idx };
+        }
         if (act < 0) continue;
         this.lastAction = act;
         if (b.safari) return { type: 'safari', what: ['ball', 'bait', 'rock', 'run'][act] };
@@ -503,8 +508,8 @@
       const r = yield* G.engine.run(new G.ui.Menu(['YES', 'NO'], { x: 262, y: 88, w: 52 }));
       return r === 0;
     }
-    *partyMenu(forced) {
-      const r = yield* G.partyScreen({ battle: true, forced, activeIdx: this.b.p.idx });
+    *partyMenu(forced, open) {
+      const r = yield* G.partyScreen({ battle: true, forced, activeIdx: this.b.p.idx, sel: open || 0, open });
       return r;
     }
     *refresh() { yield; }

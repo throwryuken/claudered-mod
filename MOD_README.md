@@ -59,8 +59,10 @@ THROWRYUKEN EDITION round (?v=ed1):
   CSS px, and switches live on fold / unfold / rotate. The screen snaps to whole device pixels when that costs under 8%.
 - FOLD/TABLET second screen (src/game/sidepanel.js) between the game screen and the controls: TEAM / BAG / DEX / BATTLE tabs.
   A battle opens BATTLE (the foe's types, WEAK / RESISTS / IMMUNE from the game's type chart, your active POKéMON's moves and
-  how they do); the end of a battle goes back to the last other tab. TEAM: tap to view, MAKE LEAD outside battle; in battle a
-  tap on a healthy bench member is the normal switch (it costs the turn) while the action menu is up. Redrawn on game events
+  how they do); the end of a battle goes back to the last other tab. TEAM: a tap opens that POKéMON's menu on the top screen
+  (the party screen's SUMMARY / SWITCH / field moves; in battle the PKMN menu's SHIFT / SUMMARY, from the action menu, and
+  SHIFT costs the turn). Outside battle, press and drag a member onto another slot to reorder the team (touch or mouse; drag
+  is blocked in battle, where changing the lead is a switch). tools/paneltest.py checks it in Chrome. Redrawn on game events
   only (scenes, map loads, battle turns, HP bars, switches). The Android app gets the layout through ThrowryukenApp.setLayout.
 - EXP. SHARE is always on: every party member that hasn't fainted gets the same full share as the battler
   (EXP.ALL no longer changes it).
