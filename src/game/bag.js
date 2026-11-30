@@ -32,7 +32,7 @@
     // 20 slots, 99 per stack; anything that won't fit is refused whole rather than lost
     canAdd(id, n) {
       const e = G.state.bag.find(x => x.id === id);
-      return e ? KEY.has(id) || e.n + (n || 1) <= 99 : G.state.bag.length < 20;
+      return e ? KEY.has(id) || e.n + (n || 1) <= 99 : G.state.bag.length < (G.qol && G.qol.get('bigBag') ? 999 : 20); // QoL: no slot limit
     },
     add(id, n) {
       n = n || 1;
@@ -50,6 +50,13 @@
       return true;
     },
     isKey: id => KEY.has(id) || /^HM_/.test(id),
+    // QoL: tidy by kind (balls, medicine, PP, battle items, growth items, field items, TMs, HMs, key items), then name
+    sort() {
+      const rank = id => /BALL$/.test(id) ? 0 : HEAL[id] || /REVIVE|HEAL|ANTIDOTE|AWAKENING|BURN_HEAL|ICE_HEAL|PARLYZ|FULL_RESTORE/.test(id) ? 1 : /ETHER|ELIXER|PP_UP/.test(id) ? 2
+        : X_ITEM[id] || /GUARD_SPEC|DIRE_HIT|POKE_DOLL/.test(id) ? 3 : /STONE$|RARE_CANDY/.test(id) || VITAMIN[id] ? 4 : /^TM_/.test(id) ? 6 : /^HM_/.test(id) ? 7 : KEY.has(id) ? 8 : 5;
+      const num = id => { const it = G.DATA.items[id]; return it && (it.tm || it.hm) ? (it.tm || it.hm) : 0; };
+      G.state.bag.sort((a, b) => rank(a.id) - rank(b.id) || num(a.id) - num(b.id) || String(G.itemName ? G.itemName(a.id) : a.id).localeCompare(String(G.itemName ? G.itemName(b.id) : b.id)));
+    },
     desc: id => {
       if (DESC[id]) return DESC[id];
       const it = G.DATA.items[id];
@@ -158,7 +165,7 @@
   // ---------- bag screen ----------
   class BagScreen {
     constructor(o) { this.o = o || {}; this.opaque = true; this.sel = 0; this.scroll = 0; this.done = false; this.result = null; this.t = 0; this.busy = false; this.msg = null; }
-    list() { const l = bag.items().filter(e => !this.o.filter || this.o.filter(e.id)); return l.concat([{ id: 'CANCEL', n: 0 }]); }
+    list() { const l = bag.items().filter(e => !this.o.filter || this.o.filter(e.id)); return l.concat(this.o.sortable && l.length > 1 ? [{ id: 'SORT', n: 0 }] : [], [{ id: 'CANCEL', n: 0 }]); }
     update(f) {
       this.t++; if (!f || this.busy) return;
       const I = G.input, l = this.list(), Pt = G.pointer;
@@ -172,11 +179,13 @@
       if (this.sel < this.scroll) this.scroll = this.sel; if (this.sel > this.scroll + 6) this.scroll = this.sel - 6;
       if (I.pressed.b) { this.done = true; return; }
       if (I.pressed.select && this.o.swap !== false) { // reorder with SELECT
-        const i = this.sel; if (i > 0 && i < l.length - 1) { const a = G.state.bag; [a[i - 1], a[i]] = [a[i], a[i - 1]]; this.sel--; }
+        const i = this.sel; if (i > 0 && i < G.state.bag.length && !this.o.filter) { const a = G.state.bag; [a[i - 1], a[i]] = [a[i], a[i - 1]]; this.sel--; }
       }
+      if (I.pressed.start && this.o.sortable) { bag.sort(); G.sfx && G.sfx('select'); this.msg = null; return; } // START: tidy the bag
       if (I.pressed.a) {
         const e = l[this.sel];
         if (e.id === 'CANCEL') { this.done = true; return; }
+        if (e.id === 'SORT') { bag.sort(); G.sfx && G.sfx('select'); this.sel = 0; this.scroll = 0; return; }
         G.sfx && G.sfx('select');
         this.busy = true;
         G.spawnScript((function* (self) { try { yield* self.o.onPick(e.id, self); } finally { self.busy = false; } })(this), 'bag');
@@ -193,15 +202,15 @@
       const l = this.list();
       for (let i = 0; i < 7 && this.scroll + i < l.length; i++) {
         const e = l[this.scroll + i], y = 12 + i * 15;
-        G.ui.text(s, e.id === 'CANCEL' ? 'CANCEL' : G.itemName(e.id), 132, y);
-        if (e.id !== 'CANCEL' && !bag.isKey(e.id)) { if (e.n > 99 && G.drawGlitchQty) G.drawGlitchQty(s, e.n, 304, y); else { const n = '×' + e.n; G.ui.text(s, n, 304 - F.measure(n), y); } }
+        G.ui.text(s, e.id === 'CANCEL' ? 'CANCEL' : e.id === 'SORT' ? 'SORT BAG' : G.itemName(e.id), 132, y, e.id === 'SORT' ? hex('#3a70c8') : undefined);
+        if (e.id !== 'CANCEL' && e.id !== 'SORT' && !bag.isKey(e.id)) { if (e.n > 99 && G.drawGlitchQty) G.drawGlitchQty(s, e.n, 304, y); else { const n = '×' + e.n; G.ui.text(s, n, 304 - F.measure(n), y); } }
         if (this.scroll + i === this.sel) G.ui.cursor(s, 120, y, this.t);
       }
       if (this.scroll > 0) F.draw(s, '▲', 210, 5, hex('#d04a4a'));
       if (this.scroll + 7 < l.length) F.draw(s, '▼', 210, 114, hex('#d04a4a'));
       G.ui.frame(s, 4, 124, 312, 52, 'gray');
       const e = l[this.sel];
-      const txt = this.msg || (e.id === 'CANCEL' ? 'Close the BAG.' : bag.desc(e.id));
+      const txt = this.msg || (e.id === 'CANCEL' ? 'Close the BAG.' : e.id === 'SORT' ? 'Sort items by kind: balls, medicine, battle items, TMs, then key items. (START also sorts.)' : bag.desc(e.id));
       F.wrap(txt, 290).slice(0, 2).forEach((ln, i) => G.ui.text(s, ln, 14, 134 + i * 15));
     }
   }
@@ -223,6 +232,7 @@
   // field bag (from start menu)
   G.bagScreen = function* () {
     yield* G.engine.run(new BagScreen({
+      sortable: true,
       onPick: function* (id, scr) {
         const opts = ['USE', 'TOSS', 'CANCEL'];
         const r = yield* G.choose(opts, { x: 250, y: 60 });

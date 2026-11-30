@@ -738,14 +738,21 @@
       let base = Math.floor(E.sp.baseExp * E.level / 7);
       if (!this.wild) base = Math.floor(base * 1.5);
       const share = Math.max(1, Math.floor(base / (expAll ? parts.length * 2 : parts.length)));
-      const recips = expAll ? this.p.party.filter(m => m.hp > 0).map(m => [m, Math.max(1, Math.floor(base / 2 / this.p.party.filter(x => x.hp > 0).length)) + (parts.includes(m) ? share : 0)]) : parts.map(m => [m, share]);
+      // QoL EXP SHARE (src/game/qol.js), the modern rule: whoever battled keeps a full share, the rest of the team gets half
+      const share2 = !expAll && G.qol && G.qol.get('expShare');
+      const bench = share2 ? this.p.party.filter(m => m.hp > 0 && !parts.includes(m)) : [];
+      const recips = expAll ? this.p.party.filter(m => m.hp > 0).map(m => [m, Math.max(1, Math.floor(base / 2 / this.p.party.filter(x => x.hp > 0).length)) + (parts.includes(m) ? share : 0)])
+        : parts.map(m => [m, share]).concat(bench.map(m => [m, Math.max(1, Math.floor(share / 2))]));
+      let benchSaid = false;
       for (const [m, amt0] of recips) {
         let amt = amt0;
+        const quiet = bench.includes(m);
         const traded = m.otId !== (G.state.trainerId || 0) || m.ot !== G.state.name;
         if (traded) amt = Math.floor(amt * 1.5);
         for (const k of ['hp', 'atk', 'def', 'spd', 'spc']) m.sexp[k] = Math.min(65535, m.sexp[k] + E.sp[k]);
         if (m.level >= 100) continue;
-        yield* ui.msg(m.name + (traded ? ' gained a boosted ' : ' gained ') + amt + ' EXP. Points!');
+        if (!quiet) yield* ui.msg(m.name + (traded ? ' gained a boosted ' : ' gained ') + amt + ' EXP. Points!');
+        else if (!benchSaid) { benchSaid = true; yield* ui.msg('The rest of your team gained EXP. Points from the EXP. SHARE!'); }
         const active = m === this.mon(this.p);
         let remaining = amt;
         while (remaining > 0 && m.level < 100) {
@@ -776,6 +783,7 @@
       if (!this.wild) { yield* ui.msg("No! There's no running from a trainer battle!"); return false; }
       if (this.o.noRun) { yield* ui.msg("Can't escape!"); return false; }
       this.runAttempts++;
+      if (G.qol && G.qol.get('easyEscape') && !this.o.pvp) { if (G.sfx) G.sfx('run'); yield* ui.msg('Got away safely!'); return true; } // QoL: running always works
       const ps = this.mon(this.p).spd, es = Math.floor(this.mon(this.e).spd / 4) % 256;
       let ok = true;
       if (es !== 0) { const f = Math.floor(ps * 32 / es) + 30 * this.runAttempts; ok = f > 255 || rnd(256) < f; }
@@ -801,7 +809,7 @@
       yield* ui.msg(G.state.name + ' used ' + G.itemName(item) + '!');
       let caught = false, shakes = 0;
       if (item === 'MASTER_BALL') caught = true;
-      else if (this.wild && !this.safari && G.inRedZone(E)) caught = true; // HP in the red zone: any ball always catches
+      else if (this.wild && G.inRedZone(E)) caught = true; // the SAFARI ZONE too: ROCKs wear its HP down into the red (src/game/qol.js) // HP in the red zone: any ball always catches
       else {
         const r1max = item === 'POKE_BALL' ? 256 : item === 'GREAT_BALL' ? 201 : 151;
         let r1 = rnd(r1max);
@@ -859,7 +867,18 @@
         if (r === 'caught') return 'caught';
         if (G.state.safariBalls <= 0) { yield* ui.msg('PA: Ding-dong!\fYou are out of SAFARI BALLs!'); this.result = 'safari_out'; return 'fled'; }
       } else if (what === 'bait') { yield* ui.msg(G.state.name + ' threw some BAIT.'); this.safariBait = 1 + rnd(5); this.safariRock = 0; yield* ui.msg(this.label(this.e) + ' is eating!'); }
-      else if (what === 'rock') { yield* ui.msg(G.state.name + ' threw a ROCK.'); this.safariRock = 1 + rnd(5); this.safariBait = 0; yield* ui.anim('ROCK_THROW_SAFARI', this.p); yield* ui.msg(this.label(this.e) + ' is angry!'); }
+      else if (what === 'rock') {
+        yield* ui.msg(G.state.name + ' threw a ROCK.'); this.safariRock = 1 + rnd(5); this.safariBait = 0; yield* ui.anim('ROCK_THROW_SAFARI', this.p);
+        // QoL: a ROCK wears its HP down (never to 0), so the red zone's sure catch works here too; it gets angrier, though
+        if (E.hp > 1) {
+          const wasRed = G.inRedZone(E);
+          E.hp = Math.max(1, E.hp - Math.max(1, Math.floor(E.maxhp * (0.22 + RNG() * 0.1))));
+          if (ui.hitFlash) yield* ui.hitFlash(this.e, 1);
+          yield* ui.syncHp(this.e);
+          if (!wasRed && G.inRedZone(E)) yield* ui.msg(this.label(this.e) + ' is worn out!\fA SAFARI BALL will catch it for sure now!');
+        }
+        yield* ui.msg(this.label(this.e) + ' is angry!');
+      }
       else if (what === 'run') { yield* ui.msg('Got away safely!'); return 'fled'; }
       // does it flee?
       let fleeChance = Math.min(255, E.spd * 2) / 256;

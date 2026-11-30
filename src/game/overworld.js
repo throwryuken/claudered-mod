@@ -18,7 +18,7 @@
       map: 'RedsHouse2F', x: 3, y: 6, dir: 'up', lastOutdoor: 'PalletTown', lastOutdoorPos: null,
       flags: {}, toggles: {}, name: 'RED', rival: 'BLUE', money: 3000, party: [], boxes: [[]], box: 0,
       bag: [], pc: [{ id: 'POTION', n: 1 }], dex: { seen: {}, caught: {} }, badges: [], steps: 0, playTime: 0,
-      options: { textSpeed: 2, battleAnim: true, battleStyle: 'shift' }, coins: 0, lastHeal: null,
+      options: { textSpeed: 3, battleAnim: true, battleStyle: 'set' }, coins: 0, lastHeal: null,
     };
   }
   G.newState = newState;
@@ -241,7 +241,7 @@
         if (auto && !r.ok) { this.autoPath = null; p.dir = d; this.wasMoving = false; return; } // something stepped into the way
         if (r.ok) {
           if (auto) this.autoIdx++;
-          const speed = this.biking ? 3 : (I.down.b && !this.surfing ? 2 : 1);
+          const speed = G.qol ? G.qol.walkSpeed(this, I) : this.biking ? 3 : (I.down.b && !this.surfing ? 2 : 1);
           p.startMove(d, r.jump ? 2 : speed, r.jump);
           if (r.jump && G.sfx) G.sfx('jump');
           this.pendingConn = r.conn || null;

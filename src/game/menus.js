@@ -43,7 +43,10 @@
         const items = [];
         if (G.flag('EVENT_GOT_POKEDEX')) items.push('POKéDEX');
         if (G.state.party.length) items.push('POKéMON');
-        items.push('ITEM', G.state.name, 'SHARE', 'SAVE', 'OPTION', 'EXIT');
+        items.push('ITEM');
+        if (G.qol && G.qol.canFly()) items.push('FLY'); // QoL: FLY straight from the menu once you own HM02 + THUNDERBADGE
+        if (G.qol && G.qol.get('pcAnywhere') && G.state.party.length) items.push('PC'); // QoL: the PC from anywhere
+        items.push(G.state.name, 'SHARE', 'SAVE', 'SETTINGS', 'EXIT');
         const r = yield* G.choose(items, { x: 222, y: 6, w: 92, sel: Math.min(sel, items.length - 1) });
         if (r < 0 || items[r] === 'EXIT') return;
         sel = r;
@@ -60,7 +63,9 @@
             if (G.cloudAfterSave) yield* G.cloudAfterSave(); // cloud copy: offers a free account, or syncs to it (src/game/cloudsave.js)
           }
         }
-        else if (it === 'OPTION') yield* G.optionsMenu();
+        else if (it === 'SETTINGS' || it === 'OPTION') yield* G.optionsMenu();
+        else if (it === 'PC') yield* G.usePC();
+        else if (it === 'FLY') { const dest = yield* G.flyMenu(); if (dest) { yield* G.doFly(dest); return; } }
       }
     }
   };

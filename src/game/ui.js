@@ -68,10 +68,12 @@
       if (this.chars < tot) {
         this.chars = Math.min(tot, this.chars + (I.down.a || I.down.b ? 4 : this.speed));
         if (this.chars >= tot && this.noWait && this.page === this.pages.length - 1) this.done = true;
+        this.fullT = this.t;
         return;
       }
       if (this.noWait && this.page === this.pages.length - 1) { this.done = true; return; }
-      if (I.pressed.a || I.pressed.b) {
+      const held = G.qol && G.qol.holdSkip() && I.held.a > 20 && this.t - (this.fullT || 0) > 6; // hold A: pages turn on their own
+      if (I.pressed.a || I.pressed.b || held) {
         if (G.sfx) G.sfx('blip');
         if (this.page < this.pages.length - 1) { this.page++; this.chars = 0; }
         else this.done = true;

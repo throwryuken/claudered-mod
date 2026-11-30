@@ -345,7 +345,7 @@
     G.ow.fx.push({ safariHud: true, draw(s) {
       if (!inSafari() || !SAFARI_MAPS.test(G.ow.map.name)) return false;
       const top = G.engine.top();
-      if (!(top && top.items && top.items.includes('OPTION') && top.items.includes('SAVE'))) return true;
+      if (!(top && top.items && (top.items.includes('OPTION') || top.items.includes('SETTINGS')) && top.items.includes('SAVE'))) return true;
       G.ui.frame(s, 4, 4, 112, 40);
       G.ui.text(s, String(G.state.safariSteps).padStart(3, ' ') + '/500', 14, 11);
       G.ui.text(s, 'BALL×' + String(G.state.safariBalls).padStart(2, ' '), 14, 25);

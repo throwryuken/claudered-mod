@@ -222,12 +222,12 @@
       for (let pi = 0; pi < pages.length; pi++) {
         this.box = { lines: pages[pi], chars: 0, waiting: false };
         const total = pages[pi].join('\n').length;
-        while (this.box.chars < total) { this.box.chars += (G.input.down.a || G.input.down.b) ? 4 : 2; yield; }
+        while (this.box.chars < total) { this.box.chars += (G.input.down.a || G.input.down.b) ? 4 : Math.max(2, G.textSpeed || 2); yield; }
         if (opts.auto && pi === pages.length - 1) { for (let i = 0; i < (opts.auto === true ? 40 : opts.auto); i++) yield; break; }
         this.box.waiting = true;
         let t = 0;
         const flow = G.autoBattle && G.autoBattle.flowing(this); // AUTO battle: text moves along on its own
-        while (!(G.input.pressed.a || G.input.pressed.b)) { yield; t++; if ((G.autoBattleText && t > 30) || (flow && t > (G.autoBattle.sim ? 36 : 48))) break; }
+        while (!(G.input.pressed.a || G.input.pressed.b)) { yield; t++; if ((G.autoBattleText && t > 30) || (flow && t > (G.autoBattle.sim ? 36 : 48))) break; if (t > 6 && G.input.held.a > 20 && G.qol && G.qol.holdSkip()) break; } // hold A: skips along
         if (G.sfx) G.sfx('blip');
         this.box.waiting = false;
       }
@@ -370,14 +370,17 @@
         kind: 'moves', sel: Math.min(this.lastMove || 0, moves.length - 1),
         draw(s) {
           G.ui.frame(s, 3, 136, 214, 42, 'gray');
+          const info = G.qol && G.qol.get('moveInfo'); // QoL: names tinted by how well they work on the foe
           moves.forEach((mv, i) => {
             const cx = 20 + (i % 2) * 100, cy = 144 + Math.floor(i / 2) * 15;
-            G.ui.text(s, G.moveName(mv.id), cx, cy);
+            const ef = info ? G.qol.moveEffect(b, mv.id) : null;
+            G.ui.text(s, G.moveName(mv.id), cx, cy, ef && ef.col ? hex(ef.col) : undefined);
             if (i === menu.swap && i !== menu.sel) F.draw(s, '▶', cx - 10, cy, hex('#9890b8')); // the move picked to swap
             if (i === menu.sel) G.ui.cursor(s, cx - 10, cy, self.t);
           });
           const mv = moves[menu.sel], md = G.DATA.moves[mv.id];
           G.ui.frame(s, 220, 136, 96, 42, 'gray');
+          if (info) { G.qol.drawMoveInfo(s, b, mv, md); return; } // QoL: PP, type, power, accuracy and the matchup
           G.ui.text(s, 'PP', 230, 144);
           const pp = mv.pp + '/' + mv.max;
           G.ui.text(s, pp, 306 - F.measure(pp), 144, mv.pp === 0 ? hex('#d04040') : undefined);
@@ -435,7 +438,7 @@
     *syncHp(side) {
       const k = this.key(side), m = this.mon(k);
       const target = m.hp;
-      const step = Math.max(0.25, m.maxhp / 48);
+      const step = Math.max(0.25, m.maxhp / 48) * (G.qol ? G.qol.barMul() : 1); // QoL: FAST / INSTANT bars
       while (Math.abs(this.disp[k] - target) > 0.01) {
         if (this.disp[k] > target) this.disp[k] = Math.max(target, this.disp[k] - step);
         else this.disp[k] = Math.min(target, this.disp[k] + step);
@@ -473,7 +476,7 @@
     }
     *expBar(m, from, to) {
       this.expDisp = from;
-      const lo = m.expThis(), hi = m.expToNext(), step = Math.max(1, (hi - lo) / 60);
+      const lo = m.expThis(), hi = m.expToNext(), step = Math.max(1, (hi - lo) / 60) * (G.qol ? G.qol.barMul() : 1);
       if (G.sfx) G.sfx('exp');
       while (this.expDisp < to) { this.expDisp = Math.min(to, this.expDisp + step); yield; }
       this.expDisp = null;

@@ -202,6 +202,18 @@
         const md = G.DATA.moves[m.moves[this.msel].id];
         G.ui.text(s, 'POWER ' + (md.power > 1 ? md.power : '---') + '   ACCURACY ' + md.acc + '%', 14, 134);
         F.wrap(G.moveEffectText(md), 290).slice(0, 2).forEach((l, i) => G.ui.text(s, l, 14, 150 + i * 13));
+      } else if (this.page === 1) { // QoL: the hidden numbers: DVs (0-15, Gen 1's IVs) and stat experience (0-65535)
+        const K = [['HP', 'hp'], ['ATK', 'atk'], ['DEF', 'def'], ['SPD', 'spd'], ['SPC', 'spc']], dv = m.dv || {}, se = m.sexp || {};
+        G.ui.text(s, 'DV', 14, 131, hex('#7a7a90')); G.ui.text(s, 'STAT EXP', 14, 157, hex('#7a7a90'));
+        K.forEach(([n, k], i) => {
+          const x = 62 + i * 50, d = dv[k] | 0;
+          F.drawSmall(s, n, x, 128, hex('#7a7a90'));
+          G.ui.text(s, String(d), x, 136, d >= 13 ? hex('#2a9a50') : d <= 3 ? hex('#c04040') : undefined);
+          F.drawSmall(s, n, x, 154, hex('#7a7a90'));
+          G.ui.text(s, String(se[k] | 0), x, 162);
+        });
+        const tot = K.reduce((a, [, k]) => a + (dv[k] | 0), 0);
+        F.drawSmall(s, tot + '/75', 14, 145, INK);
       } else {
         const txt = (G.DEX_TEXT && G.DEX_TEXT[m.species]) || '';
         const lines = F.wrap(txt, 290).slice(0, 3);

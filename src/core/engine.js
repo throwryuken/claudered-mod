@@ -97,7 +97,7 @@
     function loop(now) {
       acc += Math.min(100, now - last); last = now;
       let n = 0;
-      while (acc >= STEP && n < 4) { step(); acc -= STEP; n++; }
+      while (acc >= STEP && n < 4) { const k = G.timeScale ? G.timeScale() : 1; for (let j = 0; j < k; j++) step(); acc -= STEP; n++; } // battle fast-forward (src/game/qol.js) runs extra steps per tick
       if (n) { draw(surf); view.set(surf.data); ctx.putImageData(img, 0, 0); }
       requestAnimationFrame(loop);
     }
