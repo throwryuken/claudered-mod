@@ -8,7 +8,7 @@ Dates/times are America/Denver.
 cd /workspace/claudered-mod
 git fetch origin
 git checkout android-wrapper
-git rebase origin/main          # keep the android/ wrapper on top of the new game commit
+git merge origin/main           # never rebase android-wrapper once it has been pushed; never force-push
 ./android/rebuild.sh            # build dist, package assets, assemble debug APK
 python3 android/smoke-test.py   # optional headless boot / Back→B / localStorage / Fold viewports
 ```
@@ -29,7 +29,7 @@ After a final game commit lands, run the command above, then tag `v1.0.0`, push 
 A debug APK was built on 2026-11-30 at about 1:31 AM America/Denver to prove the wrapper. **Do not tag, upload to Drive, or copy to the PC** until a final game commit (scaling options + bigger touch targets) is packaged.
 
 - Game commit this local APK was built from: `be281f7e73f1d1ed8759cbc412e13d96066153cf` (fetched and hash-verified; 9beda1e is an ancestor)
-- Wrapper branch: `android-wrapper` (local; rebase onto the final game commit before the real release)
+- Wrapper branch: `android-wrapper` (merge `origin/main` into it before the real release; never rebase after it has been pushed, never force-push)
 - applicationId: `com.throwryuken.pokemonthrowryuken`
 - versionName 1.0.0 / versionCode 1 (leave these for the eventual release, or bump if instructed)
 - Box path: `/workspace/claudered-mod/outputs/POKEMON-THROWRYUKEN-EDITION-v1.0.0.APK` (kept locally only)
@@ -49,3 +49,7 @@ $AAPT dump badging outputs/POKEMON-THROWRYUKEN-EDITION-v1.0.0.APK
 $SIGNER verify --verbose --print-certs outputs/POKEMON-THROWRYUKEN-EDITION-v1.0.0.APK
 python3 android/smoke-test.py
 ```
+
+## Game tip now on the wrapper branch (2026-11-30, ~1:41 AM America/Denver)
+
+`origin/main` `e9e4d4c0a1af818e794e4ab6a8d9f8d1a02ff560` (LEVEL SCALING as DEFAULT/NORMAL/HARD; taller 2×4 FIGHT box and larger start-menu hit boxes on touch) was **merged** into `android-wrapper` (merge commit on this branch; history not rewritten). Do not tag, upload, or copy an APK until told to ship. Rebuild first with `./android/rebuild.sh` so the APK is made from e9e4d4c, not the earlier be281f7 local test file.
