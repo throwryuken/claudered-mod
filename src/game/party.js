@@ -38,6 +38,7 @@
     update(focused) {
       this.t++;
       if (!focused || this.busy) return;
+      if (this.o.open != null) { const i = this.o.open; this.o.open = null; if (this.openFor(i)) return; } // opened from the FOLD/TABLET TEAM tab
       const I = G.input, n = this.party.length, Pt = G.pointer;
       if (Pt && (Pt.moved || Pt.pressed) && Pt.inside) { // hover/tap a slot or CANCEL; the click arrives as A
         let i = -1;
@@ -61,6 +62,14 @@
         this.busy = true;
         G.spawnScript(this.choose(this.sel), 'party');
       }
+    }
+    // the FOLD/TABLET TEAM tab (sidepanel.js): pick slot i as if it were tapped, opening its submenu
+    // (or finishing a SWITCH that is waiting for "Move to where?")
+    openFor(i) {
+      if (this.busy || !this.party[i]) return false;
+      this.sel = i; G.sfx && G.sfx('select');
+      if (this.swapFrom >= 0) { const a = this.swapFrom; [this.party[a], this.party[i]] = [this.party[i], this.party[a]]; this.swapFrom = -1; this.msg = 'Choose a POKéMON.'; return true; }
+      this.busy = true; G.spawnScript(this.choose(i), 'party'); return true;
     }
     *choose(i) {
       const m = this.party[i];
@@ -141,6 +150,7 @@
       }
     }
   }
+  G.PartyScreen = PartyScreen;
   G.partyScreen = function* (o) {
     const ps = new PartyScreen(o);
     const r = yield* G.engine.run(ps);

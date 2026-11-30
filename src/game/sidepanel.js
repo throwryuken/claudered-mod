@@ -1,8 +1,9 @@
 // FOLD/TABLET second screen: the space between the game screen and the controls shows TEAM / BAG / DEX / BATTLE tabs.
 // It follows the game: a battle opens BATTLE (the foe's matchup from the game's own type chart and how your moves do),
 // the end of the battle goes back to the last other tab. Taps always switch tabs.
-// TEAM: tap a member to view it; outside battle LEAD puts it first; in battle a tap is the normal switch action (it costs
-// the turn) and only works while the action menu is up. Fainted members can't be picked.
+// TEAM: a tap opens that member's menu on the top screen, as if picked in the party screen (in battle the PKMN menu, while
+// the action menu is up; SHIFT costs the turn and fainted members can't come out, as usual). Outside battle, press and drag a
+// member onto another slot to reorder the team (blocked in battle: changing the lead there is a switch, so tap instead).
 // Redrawn only on game events (scenes opening/closing, map loads, battle turns and switches) or taps; no timers.
 (function (G) {
   'use strict';
@@ -28,20 +29,29 @@
   function hpBar(s, x, y, w, m) { const f = m.maxhp ? m.hp / m.maxhp : 0; s.rect(x, y, w, 3, C.dark); s.rect(x, y, Math.round(w * f), 3, hpc(f)); }
   function button(s, label, x, y, w, h, on, fn) { box(s, x, y, w, h, on ? C.acc : hex('#2d2852'), on ? hex('#7c3612') : C.edge); txt(s, label, x + ((w - tw(label)) >> 1), y + ((h - 6) >> 1), on ? hex('#3a1606') : C.ink); P.hits.push([x, y, w, h, fn]); }
 
+  function slot(s, m, i, x, y, w, h, edge, fill) {
+    box(s, x, y, w, h, fill || C.bg2, edge || C.edge);
+    if (!m) return;
+    const fnt = m.hp <= 0;
+    s.blit(G.pokeSprite(m.species, 'front', 32), x + ((w - 32) >> 1), y + 2, fnt ? { alpha: 0.35 } : undefined);
+    txt(s, m.name.slice(0, 9), x + 3, y + 35, fnt ? C.dim : C.ink);
+    txt(s, fnt ? 'FNT' : 'L' + m.level, x + 3, y + 43, C.dim);
+    hpBar(s, x + 3, y + h - 5, w - 6, m);
+  }
   function drawTeam(s, y0) {
     const party = (G.state && G.state.party) || [], sc = battle(), act = sc ? sc.b.p.idx : 0, n = 6, cw = Math.floor((W - 8) / n);
-    const ih = Math.min(P.H - y0 - 4, 54);
+    const ih = Math.min(P.H - y0 - 4, 54), d = P.drag && P.drag.moved ? P.drag : null;
+    P.slots = [];
     for (let i = 0; i < n; i++) {
       const m = party[i], x = 4 + i * cw;
-      box(s, x, y0, cw - 2, ih, m && i === P.sel ? hex('#241a2a') : C.bg2, m && (sc ? i === act : i === P.sel) ? C.acc : C.edge);
-      if (!m) continue;
-      const fnt = m.hp <= 0;
-      s.blit(G.pokeSprite(m.species, 'front', 32), x + ((cw - 34) >> 1), y0 + 2, fnt ? { alpha: 0.35 } : undefined);
-      txt(s, m.name.slice(0, 9), x + 3, y0 + 35, fnt ? C.dim : C.ink);
-      txt(s, fnt ? 'FNT' : 'L' + m.level, x + 3, y0 + 43, C.dim);
-      hpBar(s, x + 3, y0 + ih - 5, cw - 8, m);
-      P.hits.push([x, y0, cw - 2, ih, () => pick(i)]);
+      P.slots.push([x, y0, cw - 2, ih, i]);
+      if (d && i === d.i) { box(s, x, y0, cw - 2, ih, C.dark, C.edge); continue; } // the lifted tile's empty spot
+      const drop = d && i === d.over && i !== d.i;
+      slot(s, m, i, x, y0, cw - 2, ih, drop ? C.good : m && (sc ? i === act : i === P.sel) ? C.acc : C.edge, drop ? hex('#1f2a2a') : m && i === P.sel ? hex('#241a2a') : C.bg2);
+      if (drop) { const lx = d.over < d.i ? x - 2 : x + cw - 3; s.rect(lx, y0 - 1, 2, ih + 2, C.good); }
+      if (m) P.hits.push([x, y0, cw - 2, ih, () => pick(i)]);
     }
+    if (d) { const m = party[d.i]; slot(s, m, d.i, Math.round(d.gx - (cw - 2) / 2), y0 - 3, cw - 2, ih, C.acc, hex('#2a2550')); }
     const y = y0 + ih + 4, m = party[P.sel];
     if (!m || P.H - y < 12) return;
     // detail row: name, types, HP, moves; LEAD outside battle
@@ -49,19 +59,34 @@
     let tx = 6; const sp = G.DATA.species[m.species]; if (sp) { const yy = y + 11; for (const t of sp.types) tx += tag(s, t, tx, yy); }
     const mv = (m.moves || []).map(x => x.id || x).filter(Boolean).slice(0, 8).map(id => (G.moveName ? G.moveName(id) : id).replace(/_/g, ' '));
     mv.forEach((nm, k) => { if (y + 22 + Math.floor(k / 4) * 9 < P.H - 6) txt(s, nm.slice(0, 13), 6 + (k % 4) * 78, y + 23 + Math.floor(k / 4) * 9, C.dim); });
-    if (P.note) txt(s, P.note, W - 6 - tw(P.note), y + 2, C.acc);
-    else if (!sc && P.sel > 0) button(s, 'MAKE LEAD', W - 70, y, 64, 18, true, () => makeLead(P.sel));
+    const hint = P.note || (sc ? 'TAP: PKMN MENU' : 'TAP: MENU  DRAG: REORDER');
+    txt(s, hint, W - 6 - tw(hint), y + 2, P.note ? C.acc : C.dim);
+    if (!sc && !P.note && P.sel > 0) button(s, 'MAKE LEAD', W - 70, y + 10, 64, 11, true, () => makeLead(P.sel));
   }
+  // tap a member: its menu on the top screen, as if picked in the party screen (in battle: the PKMN menu, SHIFT costs the turn)
   function pick(i) {
-    const party = G.state.party, m = party[i], sc = battle(); if (!m) return;
+    const party = G.state.party, m = party[i], sc = battle(), top = G.engine.top(); if (!m) return;
     P.sel = i; P.note = '';
+    if (G.PartyScreen && top instanceof G.PartyScreen) { if (!top.openFor(i)) P.note = 'NOT NOW'; return; }
     if (sc) {
-      const b = sc.b;
-      if (m.hp <= 0) P.note = 'FAINTED';
-      else if (i === b.p.idx) P.note = 'ALREADY OUT';
-      else if (!sc.menu || sc.menu.kind !== 'action' || b.safari) P.note = 'WAIT FOR YOUR TURN';
-      else { sc.queuedSwitch = i; P.note = 'SWITCHING'; }
+      if (sc.menu && sc.menu.kind === 'action' && !sc.b.safari && top === sc) sc.queuedSwitch = i;
+      else P.note = 'WAIT FOR YOUR TURN';
+      return;
     }
+    if (owIdle()) G.spawnScript(G.partyScreen({ sel: i, open: i }), 'panel-party');
+    else P.note = 'NOT NOW';
+  }
+  function owIdle() { const top = G.engine.top(); return top instanceof G.Overworld && !G.scriptRunning && !(top.locks > 0) && !(top.player && top.player.moving); }
+  // drag to reorder: outside battle, on the overworld or while the party screen waits for a pick
+  function canReorder() {
+    if (battle() || !G.state || G.state.party.length < 2) return false;
+    const top = G.engine.top();
+    return owIdle() || (G.PartyScreen && top instanceof G.PartyScreen && !top.busy && top.swapFrom < 0);
+  }
+  function reorder(i, j) {
+    const party = G.state.party; if (i === j || !party[i] || !party[j] || !canReorder()) return false;
+    const m = party.splice(i, 1)[0]; party.splice(j, 0, m);
+    P.sel = j; if (G.sfx) G.sfx('select'); return true;
   }
   function makeLead(i) {
     const party = G.state.party, top = G.engine.top();
@@ -152,12 +177,35 @@
   }
   let queued = false;
   const soon = () => { if (queued || !P.on) return; queued = true; requestAnimationFrame(() => { queued = false; refresh(); }); };
+  const at = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * P.H / r.height, r.width / W]; };
+  const hitAt = (x, y) => P.hits.find(([hx, hy, hw, hh]) => x >= hx && y >= hy && x < hx + hw && y < hy + hh);
+  const slotAt = (x, y) => (P.tab === 'TEAM' && P.slots || []).find(([hx, hy, hw, hh, i]) => x >= hx && x < hx + hw && y >= hy - 12 && y < hy + hh + 12 && G.state.party[i]);
   cv.addEventListener('pointerdown', e => {
-    e.preventDefault();
-    const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * P.H / r.height;
-    const h = P.hits.find(([hx, hy, hw, hh]) => x >= hx && y >= hy && x < hx + hw && y < hy + hh);
-    if (h) { h[4](); if (G.sfx) G.sfx('cursor'); refresh(); }
+    e.preventDefault(); if (P.drag) return;
+    try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+    const [x, y] = at(e), sl = slotAt(x, y);
+    P.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, gx: x, i: sl ? sl[4] : -1, over: -1, moved: false, tap: hitAt(x, y) };
   });
+  cv.addEventListener('pointermove', e => {
+    const d = P.drag; if (!d || d.id !== e.pointerId) return;
+    const [x, y] = at(e);
+    if (!d.moved && d.i >= 0 && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) >= 8) {
+      if (canReorder()) d.moved = true;
+      else { d.i = -1; d.tap = null; P.note = battle() ? 'TAP TO SWITCH' : 'NOT NOW'; draw(); return; }
+    }
+    if (!d.moved) return;
+    d.gx = x; const sl = slotAt(x, y); d.over = sl ? sl[4] : -1;
+    draw();
+  });
+  const end = (e, ok) => {
+    const d = P.drag; if (!d || d.id !== e.pointerId) return;
+    P.drag = null;
+    if (d.moved) { if (ok && d.over >= 0) reorder(d.i, d.over); refresh(); return; }
+    if (ok && d.tap) { d.tap[4](); if (G.sfx) G.sfx('cursor'); }
+    refresh();
+  };
+  cv.addEventListener('pointerup', e => end(e, true));
+  cv.addEventListener('pointercancel', e => end(e, false));
   // hooks: scene changes (menus, text, battles), map loads, battle turns and switches
   const E = G.engine, push0 = E.push, pop0 = E.pop;
   E.push = function () { const r = push0.apply(this, arguments); soon(); return r; };
@@ -173,7 +221,7 @@
   if (G.Overworld) { const ld = G.Overworld.prototype.load; G.Overworld.prototype.load = function () { const r = ld.apply(this, arguments); soon(); return r; }; }
   // touchpad.js places it (FOLD/TABLET only); null hides it
   G.sidePanel = {
-    state: P, refresh, select: t => { P.tab = t; if (t !== 'BATTLE') P.last = t; refresh(); }, tap: (x, y) => { const h = P.hits.find(([hx, hy, hw, hh]) => x >= hx && y >= hy && x < hx + hw && y < hy + hh); if (h) { h[4](); refresh(); } return !!h; },
+    state: P, refresh, pick, reorder, canReorder, select: t => { P.tab = t; if (t !== 'BATTLE') P.last = t; refresh(); }, tap: (x, y) => { const h = P.hits.find(([hx, hy, hw, hh]) => x >= hx && y >= hy && x < hx + hw && y < hy + hh); if (h) { h[4](); refresh(); } return !!h; },
     place(r) {
       if (!r) { P.on = false; cv.hidden = true; return; }
       P.on = true; cv.hidden = false; P.scale = r.scale; P.H = Math.max(60, Math.floor(r.h / r.scale));
