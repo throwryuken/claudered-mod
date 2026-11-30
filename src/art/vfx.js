@@ -192,7 +192,6 @@
   const FIRE = ['#f86828', '#e83818', '#b82810'], WATER = ['#58a8f8', '#3878e0', '#2050b0'], ICE = ['#e8ffff', '#a8e8f8', '#58b8e8'], ELEC = ['#fff8a0', '#f8d830', '#e8a818'];
   const GRASS = ['#a8e060', '#58b040', '#2a7a30'], PSY = ['#ffb0e0', '#f070c0', '#b040a0'], POIS = ['#d898f0', '#a050c8', '#6a2a8a'], GHOST = ['#a888d8', '#6a4aa0', '#2a1a48'];
   const R = {
-    hit: function* (sc, a, t) { yield* lunge(sc, a); yield* impact(sc, t); },
     bighit: function* (sc, a, t) { yield* lunge(sc, a, 22); yield* impact(sc, t, '#f8e060', true); },
     quick: function* (sc, a, t) { const c = center(sc, a); for (let i = 0; i < 6; i++) particle(sc, { x: c.x, y: c.y + rand(-10, 10), vx: a === 'p' ? 7 : -7, life: 12, shape: 'dot', size: 1, cols: [WHITE] }); yield* lunge(sc, a, 30); yield* impact(sc, t); },
     claw: function* (sc, a, t, n) { yield* slash(sc, t, n || 3); },
@@ -212,7 +211,6 @@
     wrap: function* (sc, a, t) { const c = center(sc, t); for (let i = 0; i < 3; i++) { yield* ring(sc, t, 8, '#e8c080', 26, 8, 2); } yield* impact(sc, t); },
     needles: function* (sc, a, t, n) { yield* projectile(sc, a, t, 12, 'needle', [WHITE, hex('#d0d0d8')], { count: n || 2, gap: 4, spread: 6 }); yield* impact(sc, t); },
     poisonsting: function* (sc, a, t) { yield* projectile(sc, a, t, 12, 'needle', [hex('#c070e0')], { count: 1 }); yield* impact(sc, t, '#c070e0'); },
-    ember: function* (sc, a, t) { yield* projectile(sc, a, t, 16, 'flame', FIRE.map(C), { count: 3, gap: 5, arc: 12, size: 5, trail: [C('#f8c040'), C('#e84818')], trailSize: 3 }); emit(sc, t, 18, { life: 26, shape: 'flame', size: 4, vy: -1, jx: 0.6, cols: FIRE.map(C), spreadT: 10, rx: 16, ry: 12 }); yield* flash(sc, '#f8a040', 0.25); yield* W(18); },
     flamethrower: function* (sc, a, t) {
       const A = center(sc, a), B = center(sc, t);
       for (let i = 0; i < 26; i++) particle(sc, { delay: i, life: 16, shape: 'flame', size: 2.5, grow: 0.8, cols: [C('#f8d048'), C(FIRE[0]), C(FIRE[1])], onUpdate: p => { const tt = p.age / 16; p.x = A.x + (B.x - A.x) * tt + Math.sin(p.age + i) * 2; p.y = A.y + (B.y - A.y) * tt + Math.cos(p.age * 1.3 + i) * 3; } });
@@ -226,11 +224,6 @@
       sc.shake = 5; yield* flash(sc, '#f8a040', 0.5); yield* W(26);
     },
     firespin: function* (sc, a, t) { yield* vortex(sc, t, 34, FIRE); },
-    watergun: function* (sc, a, t) {
-      const A = center(sc, a), B = center(sc, t);
-      for (let i = 0; i < 22; i++) particle(sc, { delay: i, life: 14, shape: 'dot', size: 4, cols: [C('#e8f8ff'), C('#78c0f8'), C('#3878e0')], onUpdate: p => { const tt = p.age / 14; p.x = A.x + (B.x - A.x) * tt; p.y = A.y + (B.y - A.y) * tt - Math.sin(tt * Math.PI) * 10 + Math.sin(p.age + i) ; } });
-      yield* W(26); emit(sc, t, 18, { life: 20, shape: 'dot', size: 3, vy: -2.2, jy: 1, jx: 2, ay: 0.2, cols: [C('#e8f8ff'), C('#78c0f8')] }); yield* W(12);
-    },
     bubble: function* (sc, a, t) { yield* projectile(sc, a, t, 22, 'bubble', [C('#d0f0ff'), C('#80c8f8')], { count: 6, gap: 4, size: 3, spread: 10, arc: 8 }); yield* W(8); },
     hydropump: function* (sc, a, t) { yield* beam(sc, a, t, 30, WATER, 6, { wave: 2 }); emit(sc, t, 20, { life: 20, shape: 'bubble', size: 2, vy: -2, jx: 2, ay: 0.12, cols: WATER.map(C) }); sc.shake = 4; yield* W(10); },
     surf: function* (sc, a, t) {
@@ -239,10 +232,8 @@
     },
     clamp: function* (sc, a, t) { yield* R.bite(sc, a, t); },
     thundershock: function* (sc, a, t) { const c = center(sc, t); yield* lightning(sc, c.x - 10, c.y - 30, c.x, c.y, 14, ELEC[1]); emit(sc, t, 10, { life: 14, shape: 'spark', cols: ELEC.map(C), jx: 2, jy: 2 }); yield* W(6); },
-    thunderbolt: function* (sc, a, t) { const c = center(sc, t); for (let i = 0; i < 3; i++) { sc.flash = 0.4; sc.flashColor = C('#fff8c0'); yield* lightning(sc, c.x + rand(-30, 30), c.y - 40, c.x, c.y, 8, ELEC[1]); } emit(sc, t, 16, { life: 18, shape: 'spark', cols: ELEC.map(C), jx: 3, jy: 3 }); yield* W(10); },
     thunder: function* (sc, a, t) { const c = center(sc, t); yield* darken(sc, 12, '#000010', 0.5); sc.flash = 1; sc.flashColor = WHITE; yield* lightning(sc, c.x, 0, c.x, c.y + 10, 24, '#f8f090'); sc.shake = 6; emit(sc, t, 20, { life: 20, shape: 'spark', cols: ELEC.map(C), jx: 3, jy: 3 }); yield* W(10); },
     thunderwave: function* (sc, a, t) { for (let i = 0; i < 3; i++) yield* ring(sc, t, 8, ELEC[1], 2, 22); emit(sc, t, 8, { life: 12, shape: 'spark', cols: ELEC.map(C) }); yield* W(8); },
-    vinewhip: function* (sc, a, t) { const c = center(sc, t); for (let k = 0; k < 2; k++) { sc.fx.push({ age: 0, draw(s) { this.age++; if (this.age > 10) return false; for (let i = 0; i < 24; i++) { const x = c.x - 12 + i, y = c.y - 10 + Math.sin(i * 0.4 + this.age) * 6 + k * 8; s.pset(x, y, C('#3a9a38')); s.pset(x, y + 1, C('#1e5a24')); } return true; } }); yield* W(6); } yield* impact(sc, t); },
     razorleaf: function* (sc, a, t) { yield* projectile(sc, a, t, 20, 'leaf', [C('#98e058'), C('#58b040')], { count: 10, gap: 2, spread: 14, arc: 18, spin: 0.45, size: 3 }); yield* slash(sc, t, 2, '#c8f0a0'); yield* impact(sc, t); },
     solarbeam: function* (sc, a, t) { yield* beam(sc, a, t, 34, ['#fff8c0', '#f8f070', '#a8e060'], 9, { sparks: 'star' }); sc.shake = 4; yield* W(6); },
     charge: function* (sc, a) { const c = center(sc, a); for (let i = 0; i < 20; i++) { const ang = rand(0, Math.PI * 2); particle(sc, { delay: i, life: 14, shape: 'spark', cols: [C('#fff8c0'), C('#f8e070')], onUpdate: p => { const r = 30 * (1 - p.age / 14); p.x = c.x + Math.cos(ang) * r; p.y = c.y + Math.sin(ang) * r; } }); } yield* tint(sc, a, '#ffffff', 30); },
@@ -264,7 +255,6 @@
     },
     aurorabeam: function* (sc, a, t) { yield* beam(sc, a, t, 30, ['#ff8080', '#f8d860', '#80f080', '#80c0ff', '#c080ff'], 5, { rainbow: true }); yield* W(4); },
     mist: function* (sc, a, t, col) { emit(sc, t || a, 24, { life: 40, shape: 'dot', size: 5, grow: 1, rx: 26, ry: 16, vx: 0.3, cols: [C(col || '#e8f0ff'), C(col || '#c8d8f0')], spreadT: 10, layer: undefined }); yield* W(46); },
-    psychic: function* (sc, a, t) { yield* ring(sc, t, 10, '#f070c0', 4, 30, 2); yield* wave(sc, 5, 40); yield* tint(sc, t, '#f890d0', 14); },
     confusion: function* (sc, a, t) { yield* tint(sc, t, '#f070c0', 10); yield* wave(sc, 3, 26); },
     psybeam: function* (sc, a, t) { const A = center(sc, a), B = center(sc, t); for (let i = 0; i < 10; i++) particle(sc, { delay: i * 2, life: 16, shape: 'ring', size: 4, cols: PSY.map(C), onUpdate: p => { const tt = p.age / 16; p.x = A.x + (B.x - A.x) * tt; p.y = A.y + (B.y - A.y) * tt; p.size = 3 + Math.sin(p.age) * 2; } }); yield* W(36); yield* wave(sc, 3, 16); },
     hypnosis: function* (sc, a, t) { for (let i = 0; i < 4; i++) { const A = center(sc, a), B = center(sc, t); particle(sc, { delay: i * 5, life: 22, shape: 'ring', size: 5, cols: [C('#f8a0e0')], onUpdate: p => { const tt = p.age / 22; p.x = A.x + (B.x - A.x) * tt; p.y = A.y + (B.y - A.y) * tt + Math.sin(p.age * 0.6) * 6; } }); } yield* W(40); },
@@ -364,6 +354,360 @@
     FLY_CHARGE: ['fly_charge'], DIG_CHARGE: ['dig_charge'], BIDE_HIT: ['counter'], HORN: ['needles', 2],
   };
 
+  // ---------- premium FX kit ----------
+  // Layered, hit-stop aware effects: everything lives on one "stage" fx that draws its items in z order,
+  // with additive light, 3-band pixel bloom, eased motion, afterimages and springy target reactions.
+  const { add: addC, bayer } = G.gfx;
+  const E = {
+    out3: t => 1 - Math.pow(1 - t, 3), in2: t => t * t, in3: t => t * t * t,
+    io: t => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, t))),
+    back: t => { const c = 2.2; t -= 1; return 1 + (c + 1) * t * t * t + c * t * t; },
+  };
+  const BH = 132; // battle area height: effects never paint over the text panel
+  function px(s, x, y, c) { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < s.w && y < BH) s.data[y * s.w + x] = c; }
+  function addPx(s, x, y, c, a) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= s.w || y >= BH || a <= 0) return; const i = y * s.w + x; s.data[i] = addC(s.data[i], c, a > 1 ? 1 : a); }
+  function blendPx(s, x, y, c, a) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= s.w || y >= BH) return; const i = y * s.w + x; s.data[i] = mix(s.data[i], c, a); }
+  // additive halo quantized into 3 hard bands (reads as pixel-art bloom, never as a blur)
+  function glow(s, x, y, r, c, a, ry) {
+    ry = ry || r; if (r < 1 || a <= 0) return;
+    for (let j = Math.floor(y - ry); j <= Math.ceil(y + ry); j++) for (let i = Math.floor(x - r); i <= Math.ceil(x + r); i++) {
+      const dx = (i + 0.5 - x) / r, dy = (j + 0.5 - y) / ry, d = dx * dx + dy * dy; if (d >= 1) continue;
+      const b = Math.ceil((1 - Math.sqrt(d)) * 3) / 3; addPx(s, i, j, c, a * b * b);
+    }
+  }
+  function discPx(s, x, y, r, c) {
+    if (r < 0.75) { px(s, x, y, c); return; }
+    const d = s.data, w = s.w, y0 = Math.max(0, Math.floor(y - r)), y1 = Math.min(BH - 1, Math.ceil(y + r));
+    for (let j = y0; j <= y1; j++) { const dy = j + 0.5 - y, h = r * r - dy * dy; if (h < 0) continue; const hw = Math.sqrt(h); let i0 = Math.ceil(x - hw - 0.5), i1 = Math.floor(x + hw - 0.5); if (i0 < 0) i0 = 0; if (i1 >= w) i1 = w - 1; for (let i = i0; i <= i1; i++) d[j * w + i] = c; }
+  }
+  function ringPx(s, x, y, rx, ry, c, th, a) {
+    const n = Math.max(20, Math.round(rx * 7));
+    for (let q = 0; q < (th || 1); q++) for (let i = 0; i < n; i++) { const an = i / n * Math.PI * 2, X = x + Math.cos(an) * (rx - q), Y = y + Math.sin(an) * (ry - q * ry / rx); if (a) addPx(s, X, Y, c, a); else px(s, X, Y, c); }
+  }
+  function lineAdd(s, x0, y0, x1, y1, c, a) { const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0))); for (let i = 0; i <= n; i++) addPx(s, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, c, a); }
+  function linePx(s, x0, y0, x1, y1, c) { const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0))); for (let i = 0; i <= n; i++) px(s, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, c); }
+  // fast in-place blend of a run of pixels toward one color (integer math, no allocations)
+  function mixRun(d, i0, i1, c, a) {
+    const ia = Math.round(Math.min(1, a) * 256); if (ia <= 0) return;
+    const R0 = c & 255, G0 = (c >>> 8) & 255, B0 = (c >>> 16) & 255;
+    for (let i = i0; i < i1; i++) { const v = d[i], r = v & 255, g = (v >>> 8) & 255, b = (v >>> 16) & 255; d[i] = ((v & 0xff000000) | ((b + (((B0 - b) * ia) >> 8)) << 16) | ((g + (((G0 - g) * ia) >> 8)) << 8) | (r + (((R0 - r) * ia) >> 8))) >>> 0; }
+  }
+  function rampAt(r, t) { return r[Math.min(r.length - 1, Math.max(0, Math.floor(t * r.length)))]; }
+
+  function stage(sc) {
+    if (sc._stage && sc.fx.indexOf(sc._stage) >= 0) return sc._stage;
+    const st = { items: [], idle: 0, draw(s) {
+      const frozen = sc._hs > 0, its = st.items;
+      for (let i = 0; i < its.length; i++) {
+        const it = its[i];
+        if (it.delay > 0) { if (!frozen) it.delay--; continue; }
+        if (!frozen) { it.age++; if (it.step) it.step(it); }
+        if (it.age > it.life) { it.dead = true; if (it.end) it.end(it); }
+      }
+      const live = st.items.filter(it => !it.dead); st.items = live;
+      const order = live.slice().sort((p, q) => p.z - q.z);
+      for (const it of order) if (it.delay <= 0 && it.age > 0 && it.draw) it.draw(s, it.age / it.life, it);
+      if (live.length) st.idle = 0; else if (++st.idle > 2) { if (sc._stage === st) sc._stage = null; return false; }
+      return true;
+    } };
+    sc._stage = st; sc.fx.push(st);
+    return st;
+  }
+  function fx(sc, o) { const it = Object.assign({ age: 0, delay: 0, life: 10, z: 0, dead: false }, o); it.delay = Math.round(it.delay || 0); stage(sc).items.push(it); return it; }
+  // particle: sub-pixel motion, color ramp over life, optional additive glow and motion streak
+  function pt(sc, o) {
+    const p = Object.assign({ x: 0, y: 0, vx: 0, vy: 0, ax: 0, ay: 0, drag: 1, life: 20, z: 2, size: 1, ramp: [WHITE], glow: 0, streak: 0, shape: 'dot', rot: 0, spin: 0 }, o);
+    p.step = q => { q.vx = (q.vx + q.ax) * q.drag; q.vy = (q.vy + q.ay) * q.drag; q.x += q.vx; q.y += q.vy; q.rot += q.spin; if (q.update) q.update(q); };
+    p.draw = (s, t, q) => {
+      const c = rampAt(q.ramp, t), sz = q.sizeFn ? q.sizeFn(t, q) : q.size;
+      if (q.glow) glow(s, q.x, q.y, sz * 1.6 + 3, q.glowCol || c, q.glow * (1 - t));
+      if (q.streak) { const L = q.streak; linePx(s, q.x - q.vx * L, q.y - q.vy * L, q.x, q.y, c); px(s, q.x, q.y, t < 0.5 ? WHITE : c); return; }
+      if (q.shape === 'dot') discPx(s, q.x, q.y, sz / 2, c);
+      else drawShape(s, q.shape, q.x, q.y, sz, c, q.rot, t);
+    };
+    return fx(sc, p);
+  }
+  function* hitstop(sc, n) { sc._hs = n; for (let i = 0; i < n; i++) yield; sc._hs = 0; }
+  function geo(sc, a, t) { const A = center(sc, a), B = center(sc, t), dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy) || 1; const ux = dx / L, uy = dy / L; return { A, B, L, ux, uy, nx: -uy, ny: ux, M: { x: A.x + ux * 16, y: A.y + uy * 16 - 4 } }; }
+  // target reaction: white impact frames, then a color fade, plus a damped spring knockback away from the hit
+  function react(sc, k, o) {
+    o = o || {}; const dir = k === 'e' ? 1 : -1, kb = o.kb || 0, fl = o.flash === undefined ? 2 : o.flash, col = C(o.col || '#ffffff'), life = o.life || 10;
+    return fx(sc, { life, z: -100, step: it => {
+      const a = it.age;
+      if (kb) { const d = a <= 2 ? kb * E.out3(a / 2) : kb * Math.exp(-(a - 2) / 2.6) * Math.cos((a - 2) * 0.85); sc.offs[k].x = dir * d; sc.offs[k].y = -dir * d * 0.35; }
+      sc.tint[k] = a <= fl ? [WHITE, 0.72] : [col, Math.max(0, 0.7 - (a - fl) * 0.11)];
+    }, end: () => { sc.tint[k] = null; if (kb) { sc.offs[k].x = 0; sc.offs[k].y = 0; } } });
+  }
+  function spritePos(sc, k) { const base = k === 'e' ? G.E_POS : G.P_POS, o = sc.offs[k]; return { x: base.x - 32 + o.x, y: base.y - 64 + o.y + (k === 'e' ? 10 : 12) + (sc.idle ? sc.idle(k) : 0) }; }
+  // afterimage: snapshot of the sprite where it is now, fading out tinted
+  function ghost(sc, k, life, alpha, col, dx, dy) {
+    if (!sc.show[k] || !sc.sprite) return; let spr; try { spr = sc.sprite(k); } catch (e) { return; } if (!spr) return;
+    const p = spritePos(sc, k), cc = C(col || '#ffffff'); dx = dx || 0; dy = dy || 0;
+    fx(sc, { life, z: -50, draw: (s, t) => s.blit(spr, p.x + dx, p.y + dy, { alpha: alpha * (1 - t), tint: cc, tintAmt: 0.7, dither: false }) });
+  }
+  // star-burst impact: banded flash, cross spikes, shock ring, streaking sparks
+  function flare(sc, x, y, o) {
+    o = o || {}; const c1 = C(o.col || '#fff4b0'), c2 = C(o.col2 || '#f8a030'), pw = o.power || 1;
+    fx(sc, { life: 7, z: 8, draw: (s, t, it) => {
+      const k = 1 - t, L = (8 + 8 * pw) * E.out3(Math.min(1, it.age / 2)) * (0.35 + 0.65 * k);
+      glow(s, x, y, 6 + 7 * pw, c2, 0.6 * k); glow(s, x, y, 3 + 3 * pw, c1, 0.8 * k);
+      for (let q = 0; q < 8; q++) {
+        const an = q / 8 * Math.PI * 2 + (o.rot || 0.2), ll = q % 2 ? L * 0.5 : L, cx = Math.cos(an), cy = Math.sin(an);
+        for (let d = 0; d <= ll; d++) { px(s, x + cx * d, y + cy * d, d < ll * 0.55 ? WHITE : c1); if (d < ll * 0.3 && !(q % 2)) { px(s, x + cx * d - cy, y + cy * d + cx, c1); px(s, x + cx * d + cy, y + cy * d - cx, c1); } }
+      }
+      discPx(s, x, y, (2 + 2 * pw) * k + 0.5, WHITE);
+    } });
+    fx(sc, { life: 11, z: 7, draw: (s, t) => { const r = 3 + (12 + 8 * pw) * E.out3(t); ringPx(s, x, y, r, r * 0.85, t < 0.4 ? WHITE : c1, t < 0.5 ? 2 : 1); } });
+    const n = o.sparks || Math.round(6 + 4 * pw);
+    for (let i = 0; i < n; i++) { const an = rand(0, Math.PI * 2), v = rand(1.6, 3.4) * (0.8 + pw * 0.3); pt(sc, { x, y, vx: Math.cos(an) * v, vy: Math.sin(an) * v, drag: 0.8, ay: 0.06, life: Math.round(rand(7, 13)), streak: 1.8, z: 9, ramp: [WHITE, c1, c2] }); }
+  }
+  function smoke(sc, x, y, n, col, life) {
+    const cc = C(col || '#4a4450'), hc = shade(cc, 0.35);
+    for (let i = 0; i < n; i++) { const r0 = rand(2.5, 5), vx = rand(-0.4, 0.4), dl = Math.floor(rand(0, 6)); let X = x + rand(-10, 10), Y = y + rand(-4, 6);
+      fx(sc, { life: life || 22, delay: dl, z: 1, step: () => { X += vx; Y -= 0.55; }, draw: (s, t) => { const r = r0 * (1 + t * 0.9), al = 0.6 * (1 - E.in2(t)); for (let j = Math.floor(Y - r); j <= Y + r; j++) for (let i = Math.floor(X - r); i <= X + r; i++) { const dx = i + 0.5 - X, dy = j + 0.5 - Y, d = dx * dx + dy * dy; if (d > r * r) continue; const hl = (dx + r * 0.35) * (dx + r * 0.35) + (dy + r * 0.35) * (dy + r * 0.35) < r * r * 0.35; blendPx(s, i, j, hl ? hc : cc, d > r * r * 0.7 ? al * 0.6 : al); } } });
+    }
+  }
+  function dim(sc, life, col, amt) { const cc = C(col || '#080818'); return fx(sc, { life, z: -90, draw: (s, t) => { const a = amt * Math.min(1, Math.sin(t * Math.PI) * 1.6); mixRun(s.data, 0, s.w * BH, cc, a); } }); }
+  function boltPts(x0, y0, x1, y1, disp, depth) {
+    let pts = [[x0, y0], [x1, y1]];
+    const L = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / L, ny = (x1 - x0) / L;
+    for (let d = 0; d < depth; d++) { const np = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const [ax, ay] = pts[i], [bx, by] = pts[i + 1], o = rand(-disp, disp); np.push([(ax + bx) / 2 + nx * o, (ay + by) / 2 + ny * o], [bx, by]); } pts = np; disp *= 0.55; }
+    return pts;
+  }
+  function drawBolt(s, pts, col, core, hal) {
+    for (let i = 0; i < pts.length; i += 2) glow(s, pts[i][0], pts[i][1], hal || 6, col, 0.35);
+    for (let i = 0; i < pts.length - 1; i++) { const [ax, ay] = pts[i], [bx, by] = pts[i + 1]; linePx(s, ax - 1, ay, bx - 1, by, col); linePx(s, ax + 1, ay, bx + 1, by, col); }
+    for (let i = 0; i < pts.length - 1; i++) linePx(s, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], core || WHITE);
+  }
+  function* finish(sc, a, t) { sc.offs[a].x = 0; sc.offs[a].y = 0; sc.tint[a] = null; sc._hs = 0; }
+
+  const PX = { fire: ['#fffbe0', '#fff0a0', '#f8c030', '#f07818', '#d03810', '#802010'].map(C), smoke: C('#4a4048') };
+  Object.assign(R, {
+    // Tackle: crouch, eased dash with afterimages, impact frame + hit-stop, springy knockback
+    hit: function* (sc, a, t) {
+      const g = geo(sc, a, t), o = sc.offs[a];
+      for (let i = 1; i <= 4; i++) { const e = E.out3(i / 4) * 5; o.x = -g.ux * e; o.y = -g.uy * e + e * 0.3; yield; }
+      for (let i = 1; i <= 4; i++) {
+        const e = -5 + E.in2(i / 4) * 29; o.x = g.ux * e; o.y = g.uy * e; ghost(sc, a, 7, 0.5, '#d8e8ff');
+        for (let q = 0; q < 2; q++) { const off = rand(-14, 14); pt(sc, { x: g.A.x + o.x + g.nx * off - g.ux * 10, y: g.A.y + o.y + g.ny * off - g.uy * 10, vx: -g.ux * 4, vy: -g.uy * 4, life: 5, streak: 2, ramp: [WHITE, C('#c8d8f0')], z: 3 }); }
+        yield;
+      }
+      flare(sc, g.B.x - g.ux * 10, g.B.y - g.uy * 8, { power: 1, col: '#fff4b0', col2: '#f8b040' });
+      react(sc, t, { kb: 5, life: 10 }); sc.shake = Math.max(sc.shake, 3);
+      yield* hitstop(sc, 3);
+      for (let i = 1; i <= 7; i++) { const e = 24 * (1 - E.out3(i / 7)); o.x = g.ux * e; o.y = g.uy * e; yield; }
+      o.x = o.y = 0; yield* W(3); yield* finish(sc, a, t);
+    },
+    // Ember: embers gather at the mouth, three arcing comets with fire trails, bursts, a flame pillar and smoke
+    ember: function* (sc, a, t) {
+      const g = geo(sc, a, t), M = g.M, B = g.B, F = PX.fire;
+      fx(sc, { life: 9, z: 4, draw: (s, tt) => { glow(s, M.x, M.y, 3 + tt * 7, F[3], 0.9 * tt); discPx(s, M.x, M.y, tt * 2, F[1]); } });
+      for (let i = 0; i < 9; i++) { const an = rand(0, Math.PI * 2), r = rand(10, 18), sx = M.x + Math.cos(an) * r, sy = M.y + Math.sin(an) * r; pt(sc, { x: sx, y: sy, life: 8, delay: i % 3, z: 3, ramp: [F[3], F[2], F[1]], update: q => { q.x += (M.x - q.x) * 0.3; q.y += (M.y - q.y) * 0.3; } }); }
+      yield* W(9);
+      for (let j = 0; j < 3; j++) {
+        const life = 14, side = j === 1 ? -1 : 1, tx = B.x + rand(-6, 6), ty = B.y + rand(-4, 6);
+        let X = M.x, Y = M.y;
+        fx(sc, { life, delay: j * 5, z: 5,
+          step: it => { const u = E.io(it.age / life), arc = Math.sin(u * Math.PI) * 14 * side; X = M.x + (tx - M.x) * u + g.nx * arc; Y = M.y + (ty - M.y) * u + g.ny * arc - Math.sin(u * Math.PI) * 6;
+            for (let q = 0; q < 2; q++) pt(sc, { x: X + rand(-1.5, 1.5), y: Y + rand(-1.5, 1.5), vx: -g.ux * 0.6 + rand(-0.3, 0.3), vy: -g.uy * 0.6 - rand(0.2, 0.6), drag: 0.92, life: Math.round(rand(8, 13)), z: 4, sizeFn: tt => 3 * (1 - tt) + 0.5, ramp: [F[1], F[2], F[3], F[4], F[5]] }); },
+          draw: (s, tt, it) => { const fl = Math.sin(it.age * 1.9) * 0.5; glow(s, X, Y, 9, F[3], 0.7); discPx(s, X, Y, 4.6 + fl, F[4]); discPx(s, X - g.ux, Y - g.uy, 3.6 + fl, F[3]); discPx(s, X + g.ux * 0.6, Y + g.uy * 0.6, 2.4, F[2]); discPx(s, X + g.ux, Y + g.uy - 0.5, 1.3, F[0]); },
+          end: () => { flare(sc, tx, ty, { power: 0.6, col: '#fff0a0', col2: '#f07818', sparks: 7 }); react(sc, t, { kb: 2, flash: 1, col: '#ff9040', life: 7 }); sc.shake = Math.max(sc.shake, 2); } });
+      }
+      yield* W(24);
+      const c = center(sc, t);
+      fx(sc, { life: 20, z: -1, draw: (s, tt) => glow(s, c.x, c.y + 8, 26, F[3], 0.45 * Math.sin(tt * Math.PI)) });
+      for (let i = 0; i < 16; i++) pt(sc, { x: c.x + rand(-16, 16), y: c.y + 18 + rand(-4, 4), vx: rand(-0.2, 0.2), vy: -rand(1, 1.9), drag: 0.97, delay: Math.floor(rand(0, 8)), life: Math.round(rand(12, 18)), z: 5, sizeFn: tt => 4.5 * (1 - tt) + 0.5, ramp: F.slice(1), update: q => { q.x += Math.sin((q.age + q.y) * 0.35) * 0.4; } });
+      for (let i = 0; i < 10; i++) pt(sc, { x: c.x + rand(-14, 14), y: c.y + rand(-6, 14), vy: -rand(0.6, 1.2), vx: rand(-0.4, 0.4), delay: Math.floor(rand(4, 14)), life: 16, z: 6, ramp: [F[1], F[2], F[3]], glow: 0.4 });
+      smoke(sc, c.x, c.y - 8, 4, '#4a4048', 18);
+      react(sc, t, { kb: 0, flash: 0, col: '#ff7030', life: 16 });
+      yield* W(17); yield* finish(sc, a, t);
+    },
+    // Water Gun: droplets gather, a flowing banded jet with traveling bulges, a splash crown at the target
+    watergun: function* (sc, a, t) {
+      const g = geo(sc, a, t), M = g.M, B = g.B;
+      const D = C('#2050b8'), Mi = C('#4890f0'), Li = C('#90d0ff'), Hi = C('#e8f8ff');
+      fx(sc, { life: 5, z: 4, draw: (s, tt) => { glow(s, M.x, M.y, 3 + tt * 5, Li, 0.8 * tt); discPx(s, M.x, M.y, tt * 2, Hi); } });
+      for (let i = 0; i < 6; i++) { const an = rand(0, Math.PI * 2); pt(sc, { x: M.x + Math.cos(an) * 12, y: M.y + Math.sin(an) * 12, life: 5, z: 3, ramp: [Li, Hi], update: q => { q.x += (M.x - q.x) * 0.35; q.y += (M.y - q.y) * 0.35; } }); }
+      yield* W(5);
+      const life = 26, cx = (M.x + B.x) / 2 + g.nx * -4, cy = (M.y + B.y) / 2 - 14;
+      const P = u => { const v = 1 - u; return [v * v * M.x + 2 * v * u * cx + u * u * B.x, v * v * M.y + 2 * v * u * cy + u * u * B.y]; };
+      fx(sc, { life, z: 5,
+        step: it => { const head = E.out3(Math.min(1, it.age / 8)), tail = it.age > 18 ? E.in2((it.age - 18) / 8) : 0;
+          for (let q = 0; q < 2; q++) { const u = tail + (head - tail) * Math.random(), [x, y] = P(u); pt(sc, { x, y, vx: rand(-0.8, 0.8), vy: rand(-1.2, 0.2), ay: 0.16, life: 10, z: 6, ramp: [Hi, Li, Mi] }); } },
+        draw: (s, tt, it) => {
+          const head = E.out3(Math.min(1, it.age / 8)), tail = it.age > 18 ? E.in2((it.age - 18) / 8) : 0; if (head - tail <= 0.005) return;
+          const n = Math.ceil((head - tail) * g.L * 0.8) + 2, pts = [];
+          for (let i = 0; i <= n; i++) { const u = tail + (head - tail) * i / n, [x, y] = P(u); const taper = Math.min(1, (head - u) * 10 + 0.35, (u - tail) * 10 + 0.35); pts.push([x, y, (2.3 + Math.sin(u * 30 - it.age * 1.4) * 0.9) * taper * (1 - u * 0.25)]); }
+          for (let i = 0; i < pts.length; i += 7) glow(s, pts[i][0], pts[i][1], pts[i][2] + 5, Li, 0.22);
+          for (const p of pts) discPx(s, p[0], p[1], p[2] + 1, D);
+          for (const p of pts) discPx(s, p[0], p[1], p[2], Mi);
+          for (const p of pts) discPx(s, p[0] - g.nx * 0.2, p[1] - p[2] * 0.4, p[2] * 0.45, Li);
+          for (let i = 0; i < pts.length; i++) if ((i + it.age * 2) % 6 < 3) px(s, pts[i][0], pts[i][1] - pts[i][2] * 0.6, Hi);
+          const h = pts[pts.length - 1]; discPx(s, h[0], h[1], h[2] + 0.8, Hi);
+        } });
+      yield* W(8);
+      react(sc, t, { kb: 3, flash: 2, col: '#a0d8ff', life: 14 }); sc.shake = Math.max(sc.shake, 2);
+      for (let f = 0; f < 14; f++) {
+        for (let q = 0; q < 3; q++) { const an = -Math.PI / 2 + rand(-1.2, 1.2), v = rand(1.6, 3); pt(sc, { x: B.x + rand(-4, 4), y: B.y + rand(-2, 4), vx: Math.cos(an) * v, vy: Math.sin(an) * v, ay: 0.24, life: Math.round(rand(9, 14)), streak: 1.2, z: 7, ramp: [Hi, Li, Mi] }); }
+        if (f % 4 === 0) fx(sc, { life: 10, z: 6, draw: (s, tt) => ringPx(s, B.x, B.y + 6, 4 + 16 * E.out3(tt), 2 + 6 * E.out3(tt), tt < 0.5 ? Hi : Li, 1) });
+        if (f % 2 === 0) fx(sc, { life: 4, z: 6, draw: (s, tt) => { glow(s, B.x, B.y, 12, Li, 0.6 * (1 - tt)); discPx(s, B.x, B.y, 3 * (1 - tt) + 1, Hi); } });
+        yield;
+      }
+      for (let i = 0; i < 6; i++) pt(sc, { x: B.x + rand(-12, 12), y: B.y + rand(-8, 10), vy: -rand(0.3, 0.7), delay: Math.floor(rand(0, 6)), life: 14, z: 7, shape: 'bubble', size: rand(1.5, 2.5), ramp: [Hi, Li] });
+      yield* W(12); yield* finish(sc, a, t);
+    },
+    // Thunderbolt: the attacker crackles, the screen dims, three fractal bolts slam down with flash + hit-stop
+    thunderbolt: function* (sc, a, t) {
+      const g = geo(sc, a, t), A = g.A, B = g.B, Y = C('#f8d830'), Yl = C('#fff8a0'), Yd = C('#e8a018');
+      dim(sc, 38, '#080820', 0.4);
+      for (let i = 0; i < 8; i++) {
+        sc.tint[a] = [Yl, i % 2 ? 0.55 : 0.15];
+        fx(sc, { life: 2, z: 5, pts: boltPts(A.x + rand(-18, 18), A.y + rand(-18, 4), A.x + rand(-18, 18), A.y + rand(-4, 18), 5, 3), draw: (s, tt, it) => drawBolt(s, it.pts, Y, WHITE, 4) });
+        pt(sc, { x: A.x + rand(-16, 16), y: A.y + rand(-14, 14), vx: rand(-1.5, 1.5), vy: rand(-1.5, 1.5), life: 6, streak: 1.5, z: 6, ramp: [WHITE, Yl, Y] });
+        yield;
+      }
+      sc.tint[a] = null;
+      for (let k = 0; k < 3; k++) {
+        const x0 = B.x + rand(-26, 26), tx = B.x + rand(-4, 4), ty = B.y + 4;
+        sc.flash = k === 0 ? 0.45 : 0.3; sc.flashColor = C('#fff8d0');
+        fx(sc, { life: 5, z: 6, pts: boltPts(x0, -6, tx, ty, 18, 4), step: it => { if (it.age % 2 === 0) it.pts = boltPts(x0, -6, tx, ty, 18, 4); },
+          draw: (s, tt, it) => drawBolt(s, it.pts, it.age === 1 ? WHITE : Y, WHITE, it.age === 1 ? 9 : 6) });
+        fx(sc, { life: 5, z: 7, pts: boltPts(tx, ty - 30, tx + rand(-22, 22), ty - 30 + rand(10, 24), 6, 3), draw: (s, tt, it) => drawBolt(s, it.pts, Yd, Yl, 3) });
+        flare(sc, tx, ty - 4, { power: 0.8, col: '#fff8a0', col2: '#f8c020', sparks: 8 });
+        react(sc, t, { kb: 3, flash: 2, col: '#fff070', life: 9 }); sc.shake = Math.max(sc.shake, 4);
+        if (k === 0) yield* hitstop(sc, 2);
+        yield* W(6);
+      }
+      fx(sc, { life: 12, z: 6, draw: (s, tt) => { for (let q = 0; q < 2; q++) { const an = rand(0, Math.PI * 2), r = rand(8, 18); drawBolt(s, boltPts(B.x + Math.cos(an) * r, B.y + Math.sin(an) * r * 0.8, B.x + rand(-6, 6), B.y + rand(-6, 6), 4, 2), Y, WHITE, 3); } } });
+      for (let i = 0; i < 10; i++) { const an = rand(0, Math.PI * 2), v = rand(1, 2.5); pt(sc, { x: B.x, y: B.y, vx: Math.cos(an) * v, vy: Math.sin(an) * v, drag: 0.85, delay: Math.floor(rand(0, 8)), life: 10, streak: 1.6, z: 8, ramp: [WHITE, Yl, Y] }); }
+      for (let i = 0; i < 12; i++) { sc.tint[t] = [i % 4 < 2 ? WHITE : Yl, 0.5 * (1 - i / 12)]; yield; }
+      sc.tint[t] = null; yield* finish(sc, a, t);
+    },
+    // Vine Whip: two shaded vines unroll from the attacker, overshoot and crack across the target in an X
+    vinewhip: function* (sc, a, t) {
+      const g = geo(sc, a, t), A = g.A, B = g.B;
+      const O = C('#163a18'), Bd = C('#3c9a38'), Hl = C('#a0e070'), Lf = C('#68c048');
+      const lash = (side, delay) => fx(sc, { life: 14, delay, z: 5, draw: (s, tt, it) => {
+        const a2 = it.age, u = a2 <= 6 ? Math.min(1.1, E.back(a2 / 6)) : a2 <= 8 ? 1 : 1 - E.in2((a2 - 8) / 6); if (u <= 0.01) return;
+        const sway = (1 - Math.min(1, a2 / 7)) * 46 + 10;
+        const p0 = [A.x + g.nx * side * 6, A.y + g.ny * side * 6], p3 = [B.x + g.ux * 8 - g.nx * side * 10, B.y + g.uy * 8 - g.ny * side * 10];
+        const p1 = [p0[0] + g.ux * g.L * 0.3 + g.nx * side * sway, p0[1] + g.uy * g.L * 0.3 + g.ny * side * sway];
+        const p2 = [p3[0] - g.ux * g.L * 0.3 - g.nx * side * sway * 0.6, p3[1] - g.uy * g.L * 0.3 - g.ny * side * sway * 0.6];
+        const bz = v => { const w = 1 - v; return [w * w * w * p0[0] + 3 * w * w * v * p1[0] + 3 * w * v * v * p2[0] + v * v * v * p3[0], w * w * w * p0[1] + 3 * w * w * v * p1[1] + 3 * w * v * v * p2[1] + v * v * v * p3[1]]; };
+        const n = Math.ceil(g.L * 0.9 * Math.min(1, u)), pts = [];
+        for (let i = 0; i <= n; i++) { const v = Math.min(1, u) * i / n, [x, y] = bz(v); pts.push([x, y, 2.4 * (1 - v * 0.6)]); }
+        for (const p of pts) discPx(s, p[0], p[1], p[2] + 1, O);
+        for (const p of pts) discPx(s, p[0], p[1], p[2], Bd);
+        for (const p of pts) px(s, p[0], p[1] - p[2] * 0.6, Hl);
+        for (let i = 8; i < pts.length - 4; i += 9) { const [x, y] = pts[i], [x2, y2] = pts[i + 1]; drawShape(s, 'leaf', x + g.nx * 3 * (((i / 9) | 0) % 2 ? 1 : -1), y + g.ny * 3 * (((i / 9) | 0) % 2 ? 1 : -1), 1.6, Lf, Math.atan2(y2 - y, x2 - x) + (((i / 9) | 0) % 2 ? 0.6 : -0.6)); }
+        const tip = pts[pts.length - 1]; if (a2 >= 5 && a2 <= 8) glow(s, tip[0], tip[1], 7, Hl, 0.6);
+      } });
+      const crack = (side, kb) => {
+        const base = Math.atan2(g.ny * side, g.nx * side);
+        fx(sc, { life: 7, z: 8, draw: (s, tt) => { const r = 12 + 6 * E.out3(tt), span = 2.2 * E.out3(Math.min(1, tt * 2.5)), k = 1 - tt;
+          for (let q = 0; q <= 40; q++) { const an = base - 1.1 + span * q / 40, w = Math.sin(q / 40 * Math.PI) * 2.6 * k; for (let d = -w; d <= w; d += 0.7) px(s, B.x + Math.cos(an) * (r + d), B.y + Math.sin(an) * (r + d) * 0.8, Math.abs(d) < w * 0.45 ? WHITE : Hl); }
+          glow(s, B.x, B.y, 16, C('#78d050'), 0.4 * k); } });
+        flare(sc, B.x, B.y, { power: 0.6, col: '#e8ffc0', col2: '#58c040', sparks: 5 });
+        for (let i = 0; i < 6; i++) { const an = rand(0, Math.PI * 2), v = rand(1, 2.4); pt(sc, { x: B.x, y: B.y, vx: Math.cos(an) * v, vy: Math.sin(an) * v - 0.6, ay: 0.08, drag: 0.9, life: 16, z: 9, shape: 'leaf', size: 1.6, rot: an, spin: rand(-0.4, 0.4), ramp: [Hl, Lf, Bd] }); }
+        react(sc, t, { kb, flash: 2, col: '#b8f090', life: 8 }); sc.shake = Math.max(sc.shake, 2);
+      };
+      lash(1, 0); lash(-1, 4);
+      yield* W(6); crack(1, 3); yield* hitstop(sc, 2);
+      yield* W(4); crack(-1, 4); yield* hitstop(sc, 2);
+      yield* W(8); yield* finish(sc, a, t);
+    },
+    // Psychic: the attacker focuses, the target is lifted in a warping pink field with chromatic ghosts, then crushed
+    psychic: function* (sc, a, t) {
+      const g = geo(sc, a, t), A = g.A, B = g.B, Pk = C('#ff90d8'), Pm = C('#e050b8'), Pd = C('#8a2a90'), Pl = C('#ffd0f0'), Cy = C('#60e8ff');
+      for (let i = 0; i < 3; i++) fx(sc, { life: 9, delay: i * 2, z: 4, draw: (s, tt) => { const r = 4 + 26 * (1 - E.out3(tt)); ringPx(s, A.x, A.y, r, r * 0.7, tt > 0.6 ? Pl : Pk, 1, 0.9); } });
+      for (let i = 0; i < 10; i++) { sc.tint[a] = [Pk, 0.45 * Math.sin(i / 10 * Math.PI)]; yield; }
+      sc.tint[a] = null;
+      let wt = 0; const tmp = new Uint32Array(320), WL = 38;
+      sc.screenFx = s => { wt++; const env = Math.sin(Math.min(1, wt / WL) * Math.PI); if (env <= 0) return;
+        for (let y = 0; y < BH; y++) { const sh = Math.round(Math.sin(y * 0.16 + wt * 0.4) * 3 * env), row = y * 320; if (sh) { for (let x = 0; x < 320; x++) tmp[x] = s.data[row + Math.max(0, Math.min(319, x - sh))]; s.data.set(tmp, row); }
+          const tw = (y & 1 ? 0.12 : 0.05) * env; if (tw > 0.01) mixRun(s.data, row, row + 320, Pd, tw); } };
+      for (let i = 0; i < 10; i++) { const a0 = i / 10 * Math.PI * 2; pt(sc, { x: B.x, y: B.y, life: 34, z: 7, shape: 'star', size: 2, ramp: [Pl, Pk, Pm], glow: 0.4, update: q => { const an = a0 + q.age * 0.18, r = 30 - q.age * 0.6; q.x = B.x + Math.cos(an) * r; q.y = B.y + Math.sin(an) * r * 0.45; } }); }
+      for (let i = 0; i < 36; i++) {
+        const lift = 6 * E.io(Math.min(1, i / 10)); sc.offs[t].y = -lift + Math.sin(i * 0.6) * 0.8; sc.offs[t].x = (i % 2 ? 1 : -1) * (i > 20 ? 1 : 0.5);
+        if (i % 6 === 0) fx(sc, { life: 14, z: 5, draw: (s, tt) => { const r = 6 + 30 * E.out3(tt); ringPx(s, B.x, B.y + 4, r, r * 0.42, rampAt([Pl, Pk, Pm, Pd], tt), tt < 0.5 ? 2 : 1, 0.85); } });
+        if (i % 2 === 0) { ghost(sc, t, 3, 0.35, '#ff40c0', -2, 0); ghost(sc, t, 3, 0.3, '#40e0ff', 2, 0); }
+        sc.tint[t] = [Pk, 0.2 + 0.15 * Math.sin(i * 0.7)];
+        yield;
+      }
+      for (let i = 0; i < 12; i++) { const an = rand(0, Math.PI * 2), r = rand(18, 30); pt(sc, { x: B.x + Math.cos(an) * r, y: B.y + Math.sin(an) * r * 0.6, life: 4, z: 8, ramp: [Pl, WHITE], update: q => { q.x += (B.x - q.x) * 0.45; q.y += (B.y - q.y) * 0.45; } }); }
+      fx(sc, { life: 4, z: 6, draw: (s, tt) => { const r = 30 * (1 - tt) + 2; ringPx(s, B.x, B.y, r, r * 0.6, Pl, 2, 1); } });
+      yield* W(4);
+      flare(sc, B.x, B.y, { power: 1.3, col: '#ffe0f8', col2: '#f060c0', sparks: 10 });
+      for (let i = 0; i < 8; i++) { const an = i / 8 * Math.PI * 2; pt(sc, { x: B.x, y: B.y, vx: Math.cos(an) * 2.6, vy: Math.sin(an) * 2, drag: 0.86, life: 14, z: 9, shape: 'star', size: 2, ramp: [WHITE, Pl, Pk], glow: 0.35 }); }
+      react(sc, t, { kb: 0, flash: 3, col: '#ff90d8', life: 12 }); sc.shake = Math.max(sc.shake, 4);
+      yield* hitstop(sc, 3);
+      const yb = [3, 2, -1, -1, 0, 0]; for (let i = 0; i < yb.length; i++) { sc.offs[t].y = yb[i]; sc.offs[t].x = 0; yield; }
+      sc.screenFx = null; sc.offs[t].x = sc.offs[t].y = 0;
+      yield* W(4); yield* finish(sc, a, t);
+    },
+    // Hyper Beam: gathering charge, a thick banded beam with scrolling energy and a helix, then a big detonation
+    hyperbeam: function* (sc, a, t) {
+      const g = geo(sc, a, t), M = g.M, B = g.B;
+      const BW = WHITE, B1 = C('#fff4b8'), B2 = C('#f8c838'), B3 = C('#f07818'), B4 = C('#b83810');
+      dim(sc, 46, '#100808', 0.45);
+      fx(sc, { life: 12, z: 6, draw: (s, tt) => { const r = 1 + 5 * E.in2(tt); glow(s, M.x, M.y, 6 + 12 * tt, B3, 0.8); glow(s, M.x, M.y, r + 3, B1, 1); discPx(s, M.x, M.y, r, BW); ringPx(s, M.x, M.y, 22 * (1 - tt) + r, (22 * (1 - tt) + r) * 0.8, B2, 1, 0.8); } });
+      for (let i = 0; i < 18; i++) { const an = rand(0, Math.PI * 2), r0 = rand(18, 30); pt(sc, { x: M.x, y: M.y, life: 9, delay: Math.floor(rand(0, 4)), z: 5, ramp: [B2, B1, BW], glow: 0.3, update: q => { const k = 1 - q.age / 9, ang = an + q.age * 0.25; q.x = M.x + Math.cos(ang) * r0 * k; q.y = M.y + Math.sin(ang) * r0 * k; } }); }
+      for (let i = 0; i < 12; i++) { sc.tint[a] = [B1, 0.5 * (i / 12)]; sc.shake = Math.max(sc.shake, i / 8); yield; }
+      sc.tint[a] = null; sc.flash = 0.55; sc.flashColor = WHITE;
+      const life = 22, ex = B.x + g.ux * 14, ey = B.y + g.uy * 14, len = Math.hypot(ex - M.x, ey - M.y);
+      fx(sc, { life, z: 6, draw: (s, tt, it) => {
+        const a2 = it.age, env = a2 <= 3 ? E.out3(a2 / 3) : a2 > life - 5 ? Math.max(0, (life - a2) / 5) : 1, reach = Math.min(1, a2 / 3) * len;
+        const WT = []; for (let d = 0; d <= reach + 1; d++) WT.push(Math.max(0.6, (7 + Math.sin(a2 * 1.7 + d * 0.15) * 1.3) * env));
+        const sd = s.data, sw = s.w, ex2 = M.x + g.ux * reach, ey2 = M.y + g.uy * reach, pad = 15;
+        const x0 = Math.max(0, Math.floor(Math.min(M.x, ex2) - pad)), x1 = Math.min(sw - 1, Math.ceil(Math.max(M.x, ex2) + pad)), y0 = Math.max(0, Math.floor(Math.min(M.y, ey2) - pad)), y1 = Math.min(BH - 1, Math.ceil(Math.max(M.y, ey2) + pad));
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+          const rx = x + 0.5 - M.x, ry = y + 0.5 - M.y, d = rx * g.ux + ry * g.uy; if (d < 0 || d > reach) continue;
+          const Wd = WT[d | 0], aw = Math.abs(rx * g.nx + ry * g.ny); if (aw > Wd + 5) continue;
+          const i = y * sw + x;
+          if (aw > Wd) { if (aw - Wd < 2.5) sd[i] = addC(sd[i], B3, 0.35); else if ((x + y) & 1) sd[i] = addC(sd[i], B3, 0.18); continue; }
+          const k = aw / Wd; let c = k < 0.28 ? BW : k < 0.55 ? B1 : k < 0.8 ? B2 : B3;
+          if (k < 0.6 && ((d - a2 * 9) % 22 + 22) % 22 < 6) c = BW;
+          sd[i] = c;
+        }
+        for (let d = 0; d <= reach; d += 0.5) { const Wd = WT[d | 0]; if (Wd <= 2) continue; const cx = M.x + g.ux * d, cy = M.y + g.uy * d;
+          for (const ph of [0, Math.PI]) { const w = Math.sin(d * 0.16 - a2 * 0.9 + ph) * (Wd + 3); if (Math.cos(d * 0.16 - a2 * 0.9 + ph) > -0.2) px(s, cx + g.nx * w, cy + g.ny * w, B1); } }
+        const r = 7 * env + 2; glow(s, M.x, M.y, r + 8, B2, 0.7); discPx(s, M.x, M.y, r, BW);
+        glow(s, B.x, B.y, 14 * env + 4, B2, 0.8); discPx(s, B.x, B.y, 6 * env, BW);
+      } });
+      for (let f = 0; f < life - 4; f++) {
+        if (f % 3 === 0) flare(sc, B.x + rand(-4, 4), B.y + rand(-4, 4), { power: 0.7, col: '#fff4b8', col2: '#f8a020', sparks: 4 });
+        for (let q = 0; q < 2; q++) { const an = Math.atan2(-g.uy, -g.ux) + rand(-1.3, 1.3), v = rand(2, 4); pt(sc, { x: B.x, y: B.y, vx: Math.cos(an) * v, vy: Math.sin(an) * v, drag: 0.85, life: 8, streak: 1.5, z: 8, ramp: [BW, B1, B2] }); }
+        sc.tint[t] = [f % 2 ? WHITE : B1, 0.75]; sc.offs[t].x = (t === 'e' ? 1 : -1) * (4 + rand(-1, 1)); sc.offs[t].y = rand(-1, 1); sc.shake = Math.max(sc.shake, 3.5);
+        yield;
+      }
+      sc.tint[t] = null; sc.offs[t].x = sc.offs[t].y = 0;
+      yield* W(4);
+      flare(sc, B.x, B.y, { power: 2, col: '#fff4b8', col2: '#f07818', sparks: 16 });
+      fx(sc, { life: 14, z: 7, draw: (s, tt) => { const r = 6 + 30 * E.out3(tt); ringPx(s, B.x, B.y + 4, r, r * 0.5, tt < 0.4 ? B1 : B3, tt < 0.5 ? 2 : 1); } });
+      smoke(sc, B.x, B.y, 6, '#3a3038', 22);
+      react(sc, t, { kb: 6, flash: 3, col: '#ffb060', life: 12 }); sc.shake = Math.max(sc.shake, 6);
+      yield* hitstop(sc, 3);
+      yield* W(9); yield* finish(sc, a, t);
+    },
+  });
+  MOVES.HYPER_BEAM = ['hyperbeam'];
+  // poison status: a dithered toxic haze, swelling bubbles that pop, purple pulses on the target
+  function* poisonFx(sc, k) {
+    const c = center(sc, k), D = C('#4a1868'), Pm = C('#a048c8'), Pl = C('#d898f0'), Hi = C('#f4dcff');
+    fx(sc, { life: 30, z: 1, draw: (s, tt, it) => { const env = Math.sin(tt * Math.PI), bx = c.x, by = c.y + 22;
+      glow(s, c.x, c.y, 28, Pm, 0.4 * env);
+      for (let j = -9; j <= 9; j++) for (let i = -28; i <= 28; i++) { const d = (i * i) / 784 + (j * j) / 81; if (d < 1 && bayer(i + (it.age >> 1), j) < env * (1 - d * 0.7)) blendPx(s, bx + i, by + j, d < 0.45 ? Pm : D, 0.7); } } });
+    for (let i = 0; i < 10; i++) {
+      const x0 = c.x + rand(-18, 18), ph = rand(0, 6), r1 = rand(2.8, 4.6), life = Math.round(rand(14, 20)); let X = x0, Y = c.y + 18 + rand(-4, 4);
+      fx(sc, { life, delay: Math.floor(rand(0, 10)), z: 5, step: it => { Y -= 0.9; X = x0 + Math.sin(it.age * 0.4 + ph) * 1.5; },
+        draw: (s, tt) => { const r = 1.2 + (r1 - 1.2) * E.out3(tt); glow(s, X, Y, r + 3, Pm, 0.35); discPx(s, X, Y, r + 1, D); discPx(s, X, Y, r, Pm); discPx(s, X - r * 0.2, Y - r * 0.25, r * 0.6, Pl); px(s, X - r * 0.45, Y - r * 0.5, Hi); px(s, X - r * 0.45 + 1, Y - r * 0.5, Hi); },
+        end: () => { fx(sc, { life: 5, z: 6, draw: (s, tt) => { const r = r1 + 1 + 3 * tt; for (let q = 0; q < 6; q++) { const an = q / 6 * Math.PI * 2; px(s, X + Math.cos(an) * r, Y + Math.sin(an) * r, tt < 0.5 ? Hi : Pl); } } });
+          for (let q = 0; q < 2; q++) pt(sc, { x: X, y: Y, vx: rand(-0.6, 0.6), vy: rand(-0.6, 0), ay: 0.15, life: 9, z: 6, ramp: [Pl, Pm] }); } });
+    }
+    for (let i = 0; i < 30; i++) { sc.tint[k] = [Pm, 0.5 * Math.abs(Math.sin(i / 30 * Math.PI * 2))]; yield; }
+    sc.tint[k] = null;
+  }
+
   function* move(sc, id, k, hit) {
     const m = MOVES[id] || ['hit'];
     const t = other(k);
@@ -377,7 +721,7 @@
   }
   function* status(sc, k, st) {
     switch (st) {
-      case 'PSN': emit(sc, k, 10, { life: 24, shape: 'bubble', size: 2, vy: -0.8, cols: POIS.map(C), spreadT: 14 }); yield* tint(sc, k, '#b060d0', 24); break;
+      case 'PSN': yield* poisonFx(sc, k); break;
       case 'BRN': emit(sc, k, 10, { life: 20, shape: 'flame', size: 2, vy: -0.8, cols: FIRE.map(C), spreadT: 12 }); yield* tint(sc, k, '#f86030', 24); break;
       case 'PAR': emit(sc, k, 12, { life: 12, shape: 'spark', cols: ELEC.map(C), spreadT: 18 }); yield* tint(sc, k, '#f8e040', 24); break;
       case 'SLP': emit(sc, k, 3, { life: 36, shape: 'z', vy: -0.6, vx: 0.5, cols: [C('#e0e8ff')], spreadT: 20, rx: 4, ry: 4 }); yield* W(36); break;
@@ -393,5 +737,29 @@
     for (let i = 0; i < 24; i++) { sc.tint[k] = [cols[1], 0.4 * Math.sin(i / 24 * Math.PI)]; yield; }
     sc.tint[k] = null;
   }
-  G.vfx = { move, status, stat, burst, sparkle, particle, MOVES, R };
+  // ?fxdemo=1 dev page: loops the premium effects in a real battle scene. A / tap = next, B = replay.
+  const DEMO = [['TACKLE', 'Tackle'], ['EMBER', 'Ember'], ['WATER_GUN', 'Water Gun'], ['THUNDERBOLT', 'Thunderbolt'], ['VINE_WHIP', 'Vine Whip'], ['PSYCHIC_M', 'Psychic'], ['HYPER_BEAM', 'Hyper Beam'], ['PSN', 'Poison (status)']];
+  function* demo(mon, foe) {
+    G.state.party = [new G.Mon(mon || 'BULBASAUR', 30)];
+    const b = new G.Battle({ type: 'wild', enemyParty: [new G.Mon(foe || 'KOFFING', 30)] });
+    const sc = new G.BattleScene({ bg: 'grass' });
+    sc.b = b; b.ui = sc; sc.show.p = sc.show.e = true; sc.boxes.p = sc.boxes.e = true; sc.disp.p = b.mon(b.p).hp; sc.disp.e = b.mon(b.e).hp; sc.platformSlide = 1;
+    G.engine.push(sc);
+    const input = () => { const I = G.input.pressed, P = G.pointer; if (I.a || I.start || (P && P.pressed)) { if (P) P.used = true; return 'next'; } if (I.b) return 'replay'; return null; };
+    const reset = () => { sc.fx.length = 0; sc._stage = null; sc._hs = 0; sc.screenFx = null; sc.flash = 0; sc.shake = 0; for (const k of ['p', 'e']) { sc.offs[k].x = sc.offs[k].y = 0; sc.tint[k] = null; } };
+    let i = 0, cycle = 0;
+    for (;;) {
+      const [id, name] = DEMO[i], atk = cycle % 2 ? 'e' : 'p';
+      sc.box = { lines: [(i + 1) + '/' + DEMO.length + '  ' + name.toUpperCase() + (atk === 'e' ? '  (foe side)' : ''), 'Tap / A: next     B: replay'], chars: 999 };
+      yield* W(14);
+      const g = id === 'PSN' ? status(sc, other(atk), id) : move(sc, id, atk, 0);
+      let act = null;
+      for (let f = 0; f < 400 && !act; f++) { if (g.next().done) break; act = input(); yield; }
+      for (let f = 0; f < 50 && !act; f++) { act = input(); yield; }
+      reset();
+      if (act === 'replay') continue;
+      if (++i >= DEMO.length) { i = 0; cycle++; }
+    }
+  }
+  G.vfx = { move, status, stat, burst, sparkle, particle, MOVES, R, demo };
 })(window.G);

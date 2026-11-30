@@ -30,6 +30,7 @@
       })(), 'wtp');
       return;
     }
+    if (param('fxdemo') && G.vfx && G.vfx.demo) { G.startGame(st); G.spawnScript(G.vfx.demo(param('mon'), param('foe')), 'fxdemo'); return; } // ?fxdemo=1: battle VFX test loop
     if (G.titleScreen && !m && !window.HEADLESS) { (G.playIntro || G.titleScreen)(); return; }
     G.startGame(st);
     // dev helpers: ?battle=SPECIES&lv=N starts a wild battle with a sample party; ?hour=H forces time of day

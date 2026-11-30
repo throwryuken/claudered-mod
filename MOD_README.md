@@ -9,3 +9,9 @@ Change in this mod: Bulbasaur and Koffing use custom remastered image sprites
 
 Test battle URL (append to the Pages URL):
   ?map=PalletTown&mon=BULBASAUR&battle=KOFFING&lv=5&plv=12
+
+Attack effects rework (test round): Tackle, Ember, Water Gun, Thunderbolt, Vine Whip,
+Psychic, Hyper Beam and the Poison status effect were redrawn in src/art/vfx.js (premium FX kit).
+Effects demo (loops all 8 in a battle; tap/A = next, B = replay; 2nd loop plays them from the foe side):
+  ?fxdemo=1            (optional &mon=SPECIES&foe=SPECIES)
+Contact sheet: node tools/fxdemosheet.js out.png [frames-dir]   (SIDE=e for the foe side)
