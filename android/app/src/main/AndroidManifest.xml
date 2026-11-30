@@ -18,7 +18,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density|colorMode|fontScale"
             android:exported="true"
             android:launchMode="singleTask"
-            android:screenOrientation="sensorLandscape"
+            android:screenOrientation="fullUser"
             android:theme="@style/Theme.PokemonThrowryuken"
             android:windowSoftInputMode="adjustNothing">
             <intent-filter>

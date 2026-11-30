@@ -2,11 +2,13 @@ package com.throwryuken.pokemonthrowryuken
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -75,6 +77,9 @@ class MainActivity : ComponentActivity() {
                 ): Boolean = handleExternalUrl(request.url)
             }
         }
+        // The page reports its SCREEN LAYOUT (src/game/touchpad.js): FOLD/TABLET (also AUTO resolving to it) locks
+        // portrait; PHONE rotates freely.
+        webView.addJavascriptInterface(LayoutBridge(), "ThrowryukenApp")
         setContentView(webView)
 
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
@@ -95,6 +100,15 @@ class MainActivity : ComponentActivity() {
             webView.restoreState(savedInstanceState)
         } else {
             webView.loadUrl(ASSET_INDEX)
+        }
+    }
+
+    private inner class LayoutBridge {
+        @JavascriptInterface
+        fun setLayout(mode: String?) {
+            val want = if (mode == "fold") ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                       else ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+            runOnUiThread { if (requestedOrientation != want) requestedOrientation = want }
         }
     }
 
