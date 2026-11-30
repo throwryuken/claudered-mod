@@ -2,6 +2,10 @@
 
 Dates are America/Denver.
 
+## 1.1.1 — 2026-11-30
+
+Game 8835766: AUTOSAVE only on entering a town or city; a HUD row (place, money, badges, dex, play time, SAVED) replaces the site bar (FOLD/TABLET) and icon pill (PHONE landscape), links in SETTINGS; PHONE landscape TEAM strip. FOLD/TABLET TEAM tab taps open that POKéMON's menu on the top screen (battle: the PKMN menu, SHIFT costs the turn); press-and-drag reorders the team outside battle. versionCode 3. Still debug-signed.
+
 ## 1.1.0 — 2026-11-30
 
 Game 51d27c0: SCREEN LAYOUT setting (AUTO / PHONE / FOLD/TABLET), the FOLD/TABLET second screen (TEAM / BAG / DEX / BATTLE), phone landscape screen filling the gap between the controls.

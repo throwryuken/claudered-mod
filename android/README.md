@@ -3,7 +3,7 @@
 A minimal Kotlin WebView shell around the **built** game (`tools/build_dist.js` plus the favicon/manifest set). Game source is not modified.
 
 - applicationId: `com.throwryuken.pokemonthrowryuken`
-- version: 1.1.0 (versionCode 2)
+- version: 1.1.1 (versionCode 3)
 - App label: POKéMON THROWRYUKEN EDITION
 - Offline: `https://appassets.androidplatform.net/` via `WebViewAssetLoader` (stable origin so localStorage saves survive restarts)
 - Hardware/gesture Back sends Escape, which `src/core/input.js` maps to **B**
@@ -21,7 +21,7 @@ From the repo root, on the game commit you want packaged:
 
 That rebuilds `dist/`, copies it into `android/app/src/main/assets/` (gitignored), writes launcher icons from the same pixel POKé BALL the site uses, and writes a debug APK to:
 
-`outputs/POKEMON-THROWRYUKEN-EDITION-v1.1.0.apk`
+`outputs/POKEMON-THROWRYUKEN-EDITION-v1.1.1.apk`
 
 Then optionally:
 
