@@ -330,6 +330,7 @@
         this.box = { lines, chars: 999, waiting: false };
         const off = b.safari ? [] : [false, !this.canCatch(b), false, false, false]; // CATCH grays out when it can't be used
         const act = yield* this.gridMenu(items, Math.min(this.lastAction || 0, items.length - 1), { cols: b.safari ? 2 : 3, off });
+        if (act === -3) { const i = this.queuedSwitch; this.queuedSwitch = null; if (i != null) return { type: 'switch', index: i }; continue; } // FOLD/TABLET TEAM tab (sidepanel.js): the normal switch, it costs the turn
         if (act < 0) continue;
         this.lastAction = act;
         if (b.safari) return { type: 'safari', what: ['ball', 'bait', 'rock', 'run'][act] };
@@ -404,6 +405,7 @@
       for (;;) {
         yield;
         const I = G.input, Pt = G.pointer;
+        if (menu.kind === 'action' && this.queuedSwitch != null) { this.menu = null; return -3; }
         // AUTO battle toggle: SELECT or a tap on the AUTO pill; turning it on hands this turn to AUTO
         if (menu.kind === 'action' && G.autoBattle && this.b && G.autoBattle.usable(this.b) && (I.pressed.select || G.autoBattle.tapped())) {
           G.autoBattle.cycle(this.b);

@@ -57,6 +57,11 @@ THROWRYUKEN EDITION round (?v=ed1):
   (it asks for portrait lock where the browser allows it). PHONE landscape keeps the controls' size and gives the screen
   the full gap between them. AUTO takes FOLD/TABLET when the window is near square (under 1.5:1) or its short side is 600+
   CSS px, and switches live on fold / unfold / rotate. The screen snaps to whole device pixels when that costs under 8%.
+- FOLD/TABLET second screen (src/game/sidepanel.js) between the game screen and the controls: TEAM / BAG / DEX / BATTLE tabs.
+  A battle opens BATTLE (the foe's types, WEAK / RESISTS / IMMUNE from the game's type chart, your active POKéMON's moves and
+  how they do); the end of a battle goes back to the last other tab. TEAM: tap to view, MAKE LEAD outside battle; in battle a
+  tap on a healthy bench member is the normal switch (it costs the turn) while the action menu is up. Redrawn on game events
+  only (scenes, map loads, battle turns, HP bars, switches). The Android app gets the layout through ThrowryukenApp.setLayout.
 - EXP. SHARE is always on: every party member that hasn't fainted gets the same full share as the battler
   (EXP.ALL no longer changes it).
 Test battles: ?map=PalletTown&mon=PIKACHU&plv=30&moves=THUNDERBOLT,EMBER,DIG,QUICK_ATTACK,THUNDER_WAVE,AGILITY,SURF,SLAM&battle=GYARADOS&lv=22

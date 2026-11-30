@@ -38,7 +38,7 @@
   // returns true when it placed the canvas itself (touch layouts); false leaves the desktop layout to the engine
   G.pageLayout = function (canvas) {
     pad.hidden = !G.touchUI;
-    if (!G.touchUI) { canvas.style.position = ''; if (disc) disc.style.bottom = ''; return false; }
+    if (!G.touchUI) { if (G.sidePanel) G.sidePanel.place(null); canvas.style.position = ''; if (disc) disc.style.bottom = ''; return false; }
     // keep the layout still while the on-screen keyboard is up for the email / account boxes
     const ae = document.activeElement;
     if (ae && ae.tagName === 'INPUT' && canvas.style.position === 'fixed') return true;
@@ -46,27 +46,37 @@
     const mode = G.touchLayout(vw, vh), portrait = vh >= vw, stacked = mode === 'fold' || portrait;
     const dpr = window.devicePixelRatio || 1, crisp = v => { const f = Math.floor(v * dpr) / dpr; return f >= v * 0.92 && f > 0 ? f : v; }; // whole device pixels per game pixel when that costs under 8%; pixelated scaling otherwise
     const dev = v => Math.round(v * dpr) / dpr;
+    try { if (window.ThrowryukenApp && ThrowryukenApp.setLayout && G.lastLayoutSent !== mode) { G.lastLayoutSent = mode; ThrowryukenApp.setLayout(mode); } } catch (e) {} // the Android app locks portrait for FOLD/TABLET
     try { if (screen.orientation && screen.orientation.lock) { const p = screen.orientation.lock(mode === 'fold' ? 'portrait' : 'any'); if (p && p.catch) p.catch(() => {}); } } catch (e) {} // only honoured in fullscreen / installed apps
     const barH = G.pageBar ? G.pageBar.touchMode(stacked ? 'bar' : 'pill') : 0;
     let x, y, w, h;
     pad.className = stacked ? 'portrait' + (mode === 'fold' ? ' fold' : '') : 'landscape';
     if (stacked) {
-      const top = (barH || sa.t) + 6, need = 236; // the controller needs about this much height
+      // FOLD/TABLET: a second screen (sidepanel.js) sits between the game screen and the controls, which shrink a little
+      const fold = mode === 'fold' && !!G.sidePanel, k = fold ? 0.9 : 1, PMIN = 96, PMAX = 112;
+      const top = (barH || sa.t) + 6, need = Math.round(236 * k); // the controller needs about this much height
       let sc = crisp((vw - 12 - sa.l - sa.r) / GW);
-      if (top + GH * sc + need > vh - sa.b) sc = crisp(Math.max(1, (vh - sa.b - need - top) / GH));
+      if (top + GH * sc + need + (fold ? PMIN * sc + 10 : 0) > vh - sa.b) sc = crisp(Math.max(1, (vh - sa.b - need - top - (fold ? 10 : 0)) / (GH + (fold ? PMIN : 0))));
       w = GW * sc; h = GH * sc;
       x = dev((vw - w) / 2); y = dev(top);
-      const a0 = y + h + 12, a1 = vh - sa.b - 16, ah = a1 - a0;
-      const D = clamp(Math.min(ah - 70, vw * 0.4), 96, 172), R = D * 0.38;
+      let a0 = y + h + 12;
+      const a1 = vh - sa.b - 16;
+      if (fold) {
+        const ph = Math.min(PMAX * sc, Math.max(PMIN * sc, a1 - a0 - need + 12));
+        G.sidePanel.place({ x, y: y + h + 6, h: ph, scale: sc });
+        a0 = y + h + 6 + Math.floor(ph / sc) * sc + 10;
+      } else if (G.sidePanel) G.sidePanel.place(null);
+      const ah = a1 - a0;
+      const D = fold ? clamp(Math.min(ah - 60, vw * 0.4), 96, 172 * k) : clamp(Math.min(ah - 70, vw * 0.4), 96, 172), R = D * 0.38;
       // FOLD/TABLET: the controls sit low, in the thumb zone; phones keep them nearer the screen
-      const cy = a0 + Math.max(0, (ah - (D + 64)) * (mode === 'fold' ? 0.8 : 0.42)) + D / 2;
+      const cy = fold ? a0 + Math.max(0, (ah - (D + 50)) * 0.75) + D / 2 : a0 + Math.max(0, (ah - (D + 64)) * 0.42) + D / 2;
       put(dpad, sa.l + 14 + D / 2, cy, D, D);
       const ax = vw - sa.r - 16 - R * 0.62, ay = cy - R * 0.38;
       put(el('a'), ax, ay, R, R); put(el('b'), ax - R * 1.36, ay + R * 0.76, R, R);
-      const py = cy + D / 2 + 34;
+      const py = fold ? Math.min(vh - sa.b - 16, cy + D / 2 + 14) : cy + D / 2 + 34;
       put(el('select'), vw / 2 - 42, py, 62, 22); put(el('start'), vw / 2 + 42, py, 62, 22);
       body.style.cssText = `left:0;right:0;top:${Math.round(y + h + 4)}px;bottom:0`;
-      if (hits) { sizeHits(2); hits.style.left = Math.round(sa.l + 16) + 'px'; hits.style.top = ''; hits.style.bottom = Math.round(sa.b + 34) + 'px'; hits.classList.toggle('cramped', vh - sa.b - 34 - 30 < py + 20); }
+      if (hits) { sizeHits(2); hits.style.left = Math.round(sa.l + 16) + 'px'; hits.style.top = ''; hits.style.bottom = Math.round(sa.b + 34) + 'px'; hits.classList.toggle('cramped', fold || vh - sa.b - 34 - 30 < py + 20); }
     } else {
       // PHONE landscape: the controls keep their size; the screen takes the full height and the whole gap between them
       const col0 = clamp(vw * 0.2, 118, 210) - 8;
@@ -80,6 +90,7 @@
       const py = Math.min(vh - sa.b - 20, cy + D / 2 + 28);
       put(el('select'), lx, py, 62, 22); put(el('start'), rx, py, 62, 22);
       body.style.cssText = 'display:none';
+      if (G.sidePanel) G.sidePanel.place(null);
       if (hits) { const hw = sizeHits(Math.min(2, (col - 16) / (hits.width || 90))); hits.style.left = Math.round(lx - hw / 2) + 'px'; hits.style.bottom = ''; hits.style.top = Math.round(sa.t + 12) + 'px'; hits.classList.toggle('cramped', cy - D / 2 < sa.t + 50); }
     }
     Object.assign(canvas.style, { position: 'fixed', left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
