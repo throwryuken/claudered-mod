@@ -138,7 +138,7 @@
   // rebuild a Mon from link data, refusing anything a real Red save couldn't hold
   function monIn(o, otName, otId) {
     if (!o || !G.DATA.species[o.s]) return null;
-    const moves = (Array.isArray(o.m) ? o.m : []).filter(id => G.DATA.moves[id] && id !== 'STRUGGLE').slice(0, 4);
+    const moves = (Array.isArray(o.m) ? o.m : []).filter(id => G.DATA.moves[id] && id !== 'STRUGGLE').slice(0, G.MAX_MOVES);
     if (!moves.length) return null;
     const d = Array.isArray(o.d) ? o.d : [];
     const m = new G.Mon(o.s, int(o.l, 1, 100), { dvs: { atk: int(d[0], 0, 15), def: int(d[1], 0, 15), spd: int(d[2], 0, 15), spc: int(d[3], 0, 15) }, moves: [...new Set(moves)], ot: clean(o.o || otName, 7) || 'FRIEND', otId: int(o.i !== undefined ? o.i : otId, 0, 65535) });
@@ -386,7 +386,7 @@
       const I = G.input.pressed, Pt = G.pointer, n = this.moves.length;
       if (this.phase === 0) { if ((I.a || I.start || (Pt && Pt.pressed)) && this.t > 12) { if (Pt) Pt.consume(); this.phase = 1; this.t = 0; G.sfx && G.sfx('select'); } return; }
       if (Pt && (Pt.moved || Pt.pressed) && Pt.inside) {
-        const i = this.moves.findIndex((_, k) => Pt.in(10 + (k % 2) * 100, 142 + Math.floor(k / 2) * 15, 100, 15));
+        const i = this.moves.findIndex((_, k) => Pt.in(10 + (k % 2) * 102, 134 + Math.floor(k / 2) * 10, 102, 10));
         if (i >= 0 && this.ok(this.moves[i])) this.sel = i; else if (Pt.pressed) Pt.consume();
       }
       if (I.left && this.sel % 2 === 1) this.sel--; if (I.right && this.sel % 2 === 0 && this.sel + 1 < n) this.sel++;
@@ -406,9 +406,9 @@
       G.ui.frame(s, 3, 118, 314, 60, 'gray');
       F.draw(s, 'PLAYER 2 - ' + m.name + ':', 12, 124, hex('#3a68d8'));
       this.moves.forEach((mv, i) => {
-        const cx = 20 + (i % 2) * 100, cy = 144 + Math.floor(i / 2) * 15;
-        G.ui.text(s, G.moveName(mv.id), cx, cy, this.ok(mv) ? undefined : hex('#a8a8b0'));
-        if (i === this.sel) G.ui.cursor(s, cx - 10, cy, this.t);
+        const cx = 20 + (i % 2) * 102, cy = 137 + Math.floor(i / 2) * 10;
+        F.drawMid(s, G.moveName(mv.id), cx, cy, this.ok(mv) ? hex('#3a3a4c') : hex('#a8a8b0'), hex('#d6d4cc'));
+        if (i === this.sel) F.drawMid(s, '▶', cx - 8 + ((this.t >> 4) % 2), cy, hex('#3a3a4c'), hex('#d6d4cc'));
       });
       const mv = this.moves[this.sel], pp = 'PP ' + mv.pp + '/' + mv.max;
       G.ui.text(s, pp, 306 - F.measure(pp), 144);

@@ -18,9 +18,9 @@ Contact sheet: node tools/fxdemosheet.js out.png [frames-dir]   (SIDE=e for the 
 
 Quality-of-life round (src/game/qol.js, ?v=qol1). START > SETTINGS holds every toggle with a one-line description
 (keyboard: arrows/A/B; touch: tap a row, tap again to change). Settings save with the game and carry over to new games.
-- Battle: BATTLE SPEED 1x/2x/3x (START, F key or the >> pill in battle), AUTO BATTLE + AUTO: STOP TO CATCH, HP/EXP BARS
+- Battle: BATTLE SPEED 1x/2x/3x (START, F key or the >> pill in battle), AUTO BATTLE, HP/EXP BARS
   normal/fast/instant, MOVE INFO (FIGHT menu tints moves by matchup; panel shows PP, type, power, accuracy, effect),
-  SWITCH PROMPT (Red's SHIFT style, off by default), EXP. SHARE (modern: battler full, bench half; off by default),
+  SWITCH PROMPT (Red's SHIFT style, off by default), EXP. SHARE (always on, see below),
   ALWAYS ESCAPE.
 - Exploring: hold B to run / ALWAYS RUN, FAST BIKE, REPEL REMINDER ("Use another REPEL?"), WILD ENCOUNTERS off switch
   (not the Safari Zone), HMs WITHOUT TEACHING (own HM + badge: CUT/SURF prompts at trees/water, STRENGTH prompt at a
@@ -28,7 +28,26 @@ Quality-of-life round (src/game/qol.js, ?v=qol1). START > SETTINGS holds every t
 - Text: FAST by default, HOLD A TO SKIP.
 - Pokémon/items: PC in the START menu, UNLIMITED BAG + SORT BAG (or START in the bag), DVs + stat EXP on the summary's
   STATS page, the MOVE MANIAC in Viridian's POKéMON CENTER (remember / forget moves, free), TRADE EVOLUTIONS at Lv 37,
-  Safari Zone: ROCKs wear HP down so a SAFARI BALL in the red zone always catches.
 - Saving: AUTOSAVE after battles and on entering a town (after the first manual save; a SAVED tag shows).
 - Gen 1 fix: GHOST moves now hit PSYCHIC 2x (Focus Energy and the 1/256 miss were already fixed in battle.js).
 Checks: node tools/qoltest.js [shots-dir]
+
+THROWRYUKEN EDITION round (?v=ed1):
+- Title: POKéMON with a THROWRYUKEN EDITION badge (src/art/logo.js); page title "POKéMON THROWRYUKEN EDITION".
+- 8 moves per POKéMON (G.MAX_MOVES in pokemon.js): level-ups, TMs and the MOVE MANIAC fill empty slots before asking
+  to forget; the summary MOVES page lists 8; saves, save transfer, trades and link battles carry 8; trainers and wild
+  POKéMON know up to 8; old 4-move saves load as they are. The FIGHT box is 2 columns x 4 rows in a mid-size pixel font
+  (G.MOVE_GRID in battlescene.js), arrows move in 2D, tap a move to pick it.
+- Battle menu: FIGHT / CATCH / BAG / PKMN / RUN. It comes up at the start of every battle even with AUTO on; FIGHT then
+  hands the battle to AUTO. CATCH throws the best ball you have (ULTRA > GREAT > POKé; the MASTER BALL only if it's the
+  last kind) and grays out in trainer, link and versus battles, on uncatchable POKéMON, and with no balls.
+- Every ball thrown at a wild POKéMON catches it (the SAFARI ZONE too). AUTO no longer stops to catch (the pill is ON/OFF).
+- Walking in a POKéMON CENTER's door heals the party (jingle + one line); a blackout returns to that town.
+- SETTINGS > LEVEL SCALING OFF / MILD (default) / FULL: wild POKéMON land 1-3 under the team's average level (MILD) or
+  0-2 under its top level (FULL); trainer teams shift up together so the ace reaches your average (MILD) or top + 1
+  (FULL). Never below the normal level; scaled POKéMON show up evolved if they're past their evolution level.
+  Link battles are never scaled.
+- EXP. SHARE is always on: the battler gets a full share, the rest of the team half (EXP.ALL no longer changes it).
+Test battles: ?map=PalletTown&mon=PIKACHU&plv=30&moves=THUNDERBOLT,EMBER,DIG,QUICK_ATTACK,THUNDER_WAVE,AGILITY,SURF,SLAM&battle=GYARADOS&lv=22
+  (trainer: &trainer=BROCK&tn=1 instead of &battle=..., &balls=0 for no balls)
+Checks: node tools/edtest.js [shots-dir], node tools/catchtest.js

@@ -26,7 +26,7 @@
           if (st.money < cost) { yield* S.say('DaycareGentlemanNotEnoughMoneyText'); return; }
           st.money -= cost;
           // learn level-up moves it would have learned
-          for (let lv = startLv + 1; lv <= m.level; lv++) for (const mv of m.movesAtLevel(lv)) if (!m.moves.find(x => x.id === mv)) { if (m.moves.length < 4) m.addMove(mv); else { m.moves.shift(); m.addMove(mv); } }
+          for (let lv = startLv + 1; lv <= m.level; lv++) for (const mv of m.movesAtLevel(lv)) if (!m.moves.find(x => x.id === mv)) { if (m.moves.length < G.MAX_MOVES) m.addMove(mv); else { m.moves.shift(); m.addMove(mv); } }
           st.party.push(m); st.daycare = null;
           yield* S.say('DaycareGentlemanHeresYourMonText');
           G.sfx && G.sfx('get_mon');

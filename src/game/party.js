@@ -187,7 +187,14 @@
         rows.forEach(([a, b], i) => { G.ui.text(s, a, x + 10, y + 8 + i * 15, hex('#7a7a90')); G.ui.text(s, String(b), x + 136 - F.measure(String(b)), y + 8 + i * 15); });
         hpBar(s, x + 60, y + 84, 76, m.hp / m.maxhp);
       } else {
-        m.moves.forEach((mv, i) => {
+        const compact = m.moves.length > 4; // 5-8 moves: one tight row each (type shows below)
+        if (compact) m.moves.forEach((mv, i) => {
+          const yy = y + 7 + i * 11, pp = mv.pp + '/' + mv.max;
+          if (i === this.msel) s.rect(x + 5, yy - 2, 136, 10, hex('#f8e8b0'));
+          F.drawMid(s, G.moveName(mv.id), x + 10, yy, INK);
+          F.drawSmall(s, pp, x + 138 - F.measureSmall(pp), yy + 1, mv.pp === 0 ? hex('#d04040') : INK);
+        });
+        else m.moves.forEach((mv, i) => {
           const md = G.DATA.moves[mv.id];
           const yy = y + 6 + i * 22;
           if (i === this.msel) s.rect(x + 5, yy - 2, 136, 20, hex('#f8e8b0'));
@@ -200,7 +207,8 @@
       G.ui.frame(s, 4, 124, 312, 52, 'gray');
       if (this.page === 2 && m.moves[this.msel]) {
         const md = G.DATA.moves[m.moves[this.msel].id];
-        G.ui.text(s, 'POWER ' + (md.power > 1 ? md.power : '---') + '   ACCURACY ' + md.acc + '%', 14, 134);
+        this.typeTag(s, 14, 135, md.type, true);
+        G.ui.text(s, 'POWER ' + (md.power > 1 ? md.power : '---') + '   ACCURACY ' + md.acc + '%', 58, 134);
         F.wrap(G.moveEffectText(md), 290).slice(0, 2).forEach((l, i) => G.ui.text(s, l, 14, 150 + i * 13));
       } else if (this.page === 1) { // QoL: the hidden numbers: DVs (0-15, Gen 1's IVs) and stat experience (0-65535)
         const K = [['HP', 'hp'], ['ATK', 'atk'], ['DEF', 'def'], ['SPD', 'spd'], ['SPC', 'spc']], dv = m.dv || {}, se = m.sexp || {};

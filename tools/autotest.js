@@ -47,9 +47,9 @@ if (process.argv[2] !== 'fuzz') {
   const orig = AB.evaluate; G.autoBattle.evaluate = orig;
   const t0 = Date.now();
   for (let n = 0; n < N; n++) {
-    const mk = () => { const m = new G.Mon(pick(species), 5 + Math.floor(Math.random() * 60), { dvs: { atk: rnd16(), def: rnd16(), spd: rnd16(), spc: rnd16() } }); m.moves = []; while (m.moves.length < 4) m.addMove(pick(moves)); return m; };
+    const mk = () => { const m = new G.Mon(pick(species), 5 + Math.floor(Math.random() * 60), { dvs: { atk: rnd16(), def: rnd16(), spd: rnd16(), spc: rnd16() } }); m.moves = []; const k = 4 + Math.floor(Math.random() * 5); while (m.moves.length < k) m.addMove(pick(moves)); return m; }; // 4-8 moves
     G.state.party = [mk(), mk()];
-    G.state.bag = process.argv[5] === 'balls' ? [{ id: 'POKE_BALL', n: 3 }] : []; // 'balls': exercise catch-mode hand-backs too
+    G.state.bag = process.argv[5] === 'balls' ? [{ id: 'POKE_BALL', n: 3 }] : []; // 'balls': the start menu's CATCH is enabled (AUTO still fights after FIGHT)
     const wild = Math.random() < 0.6;
     const task = G.spawnScript(wild ? G.startWildBattle(pick(species), 5 + Math.floor(Math.random() * 60)) : G.startTrainerBattle(pick(Object.keys(G.DATA.parties).filter(k => G.DATA.parties[k].length)), 1));
     let f = 0;
@@ -72,7 +72,7 @@ if (process.argv[2] !== 'fuzz') {
   console.error = oe;
   // decision timing over random states
   for (let i = 0; i < 2000; i++) {
-    const mk = () => { const m = new G.Mon(pick(species), 5 + Math.floor(Math.random() * 90)); m.moves = []; while (m.moves.length < 4) m.addMove(pick(moves)); return m; };
+    const mk = () => { const m = new G.Mon(pick(species), 5 + Math.floor(Math.random() * 90)); m.moves = []; const k = 4 + Math.floor(Math.random() * 5); while (m.moves.length < k) m.addMove(pick(moves)); return m; };
     const p = mk(), e = mk(); G.state.party = [p];
     const b = new G.Battle({ type: 'wild', enemyParty: [e] });
     for (const s of [b.p, b.e]) for (const k in s.v.st) s.v.st[k] = Math.floor(Math.random() * 13) - 6;

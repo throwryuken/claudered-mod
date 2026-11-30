@@ -734,12 +734,12 @@
       const ui = this.ui, E = this.mon(this.e);
       const parts = [...this.participants].filter(m => m.hp > 0);
       if (!parts.length) return;
-      const expAll = G.bag && G.bag.has('EXP_ALL');
+      const expAll = !G.qol && G.bag && G.bag.has('EXP_ALL'); // with QoL the whole party always shares (below), EXP.ALL or not
       let base = Math.floor(E.sp.baseExp * E.level / 7);
       if (!this.wild) base = Math.floor(base * 1.5);
       const share = Math.max(1, Math.floor(base / (expAll ? parts.length * 2 : parts.length)));
       // QoL EXP SHARE (src/game/qol.js), the modern rule: whoever battled keeps a full share, the rest of the team gets half
-      const share2 = !expAll && G.qol && G.qol.get('expShare');
+      const share2 = !expAll && !!G.qol; // EXP. SHARE is always on: the rest of the team gets half
       const bench = share2 ? this.p.party.filter(m => m.hp > 0 && !parts.includes(m)) : [];
       const recips = expAll ? this.p.party.filter(m => m.hp > 0).map(m => [m, Math.max(1, Math.floor(base / 2 / this.p.party.filter(x => x.hp > 0).length)) + (parts.includes(m) ? share : 0)])
         : parts.map(m => [m, share]).concat(bench.map(m => [m, Math.max(1, Math.floor(share / 2))]));
@@ -809,7 +809,7 @@
       yield* ui.msg(G.state.name + ' used ' + G.itemName(item) + '!');
       let caught = false, shakes = 0;
       if (item === 'MASTER_BALL') caught = true;
-      else if (this.wild && G.inRedZone(E)) caught = true; // the SAFARI ZONE too: ROCKs wear its HP down into the red (src/game/qol.js) // HP in the red zone: any ball always catches
+      else if (this.wild) caught = true; // THROWRYUKEN EDITION: every throw at a wild POKéMON catches it (the SAFARI ZONE too)
       else {
         const r1max = item === 'POKE_BALL' ? 256 : item === 'GREAT_BALL' ? 201 : 151;
         let r1 = rnd(r1max);
@@ -869,14 +869,6 @@
       } else if (what === 'bait') { yield* ui.msg(G.state.name + ' threw some BAIT.'); this.safariBait = 1 + rnd(5); this.safariRock = 0; yield* ui.msg(this.label(this.e) + ' is eating!'); }
       else if (what === 'rock') {
         yield* ui.msg(G.state.name + ' threw a ROCK.'); this.safariRock = 1 + rnd(5); this.safariBait = 0; yield* ui.anim('ROCK_THROW_SAFARI', this.p);
-        // QoL: a ROCK wears its HP down (never to 0), so the red zone's sure catch works here too; it gets angrier, though
-        if (E.hp > 1) {
-          const wasRed = G.inRedZone(E);
-          E.hp = Math.max(1, E.hp - Math.max(1, Math.floor(E.maxhp * (0.22 + RNG() * 0.1))));
-          if (ui.hitFlash) yield* ui.hitFlash(this.e, 1);
-          yield* ui.syncHp(this.e);
-          if (!wasRed && G.inRedZone(E)) yield* ui.msg(this.label(this.e) + ' is worn out!\fA SAFARI BALL will catch it for sure now!');
-        }
         yield* ui.msg(this.label(this.e) + ' is angry!');
       }
       else if (what === 'run') { yield* ui.msg('Got away safely!'); return 'fled'; }

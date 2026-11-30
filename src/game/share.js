@@ -85,7 +85,7 @@
     const r = yield* origTrainer.call(this, cls, n, opts);
     if (r !== 'win') return r;
     const map = G.ow && G.ow.map ? G.ow.map.name : '';
-    let ace = null; try { const p = G.makeTrainerParty(cls, n); ace = p[p.length - 1].species; } catch (e) {}
+    let ace = null; try { const p = G.makeTrainerParty(cls, n, true); ace = p[p.length - 1].species; } catch (e) {}
     if (GYMS[cls] && GYMS[cls][0] === map) G.achieve('leader_' + cls, 'leader', { cls, badge: G.BADGES[GYMS[cls][1]], gym: GYMS[cls][1], ace });
     else if (ELITE[cls]) G.achieve('elite_' + cls, 'elite', { cls, ace });
     else if (cls === 'RIVAL3') G.achieve('champion', 'champion', { cls, ace });
@@ -230,7 +230,7 @@
     for (let x = 0; x < 320; x++) s.pset(x, 26, base);
     const L = G.titleLogo();
     s.blitScaled(L.big, 4, 1, Math.round(L.big.w * 0.75), Math.round(L.big.h * 0.75));
-    s.blit(L.red, 8 + Math.round(L.big.w * 0.75), 4);
+    { const bx = 8 + Math.round(L.big.w * 0.75), bw = Math.min(L.red.w, 250 - bx), bh = Math.round(L.red.h * bw / L.red.w); s.blitScaled(L.red, bx, Math.max(1, 13 - (bh >> 1)), bw, bh); } // the THROWRYUKEN EDITION badge, scaled to fit beside the logo
     const when = new Date(a.date || Date.now()), ds = when.getFullYear() + '-' + String(when.getMonth() + 1).padStart(2, '0') + '-' + String(when.getDate()).padStart(2, '0');
     F.drawSmall(s, 'TIME ' + playTime(a.t), 316 - F.measureSmall('TIME ' + playTime(a.t)), 6, hex('#fff0b0'));
     F.drawSmall(s, ds, 316 - F.measureSmall(ds), 15, hex('#b8b0d0'));

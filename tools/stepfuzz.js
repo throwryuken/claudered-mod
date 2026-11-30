@@ -2,7 +2,7 @@
 // usage: node -r ./tools/pathaudit.js tools/stepfuzz.js [mapRegex] [profiles=6] [runsPerMap=4]
 const H = require('./headless.js');
 const G = H.loadGame({ search: '?map=PalletTown&x=5&y=8' }).G; G.boot();
-G.noEncounters = true; G.autoBattleText = true; G.state.options.battleAnim = false;
+G.noEncounters = true; G.autoBattleText = true; G.state.options.battleAnim = false; G.state.options.levelScale = 'off'; // script coverage, not Lv100 rival fights
 const errs = []; console.error = (...a) => errs.push(a.map(x => (x && x.stack) ? x.stack.split('\n').slice(0, 2).join(' | ') : String(x)).join(' ').slice(0, 300));
 const filter = new RegExp(process.argv[2] || '.');
 const PROFILES = +(process.argv[3] || 6), PER = +(process.argv[4] || 4);

@@ -15,7 +15,7 @@ const origWarn = console.warn; let warns = 0; console.warn = (...a) => { if (/re
 function team() {
   return [0, 1, 2].map(() => {
     const m = new A.Mon(pick(species), 50, { dvs: { atk: Math.random() * 16 | 0, def: Math.random() * 16 | 0, spd: Math.random() * 16 | 0, spc: Math.random() * 16 | 0 } });
-    m.moves = []; while (m.moves.length < 4) m.addMove(pick(moves));
+    m.moves = []; const k = 4 + (Math.random() * 5 | 0); while (m.moves.length < k) m.addMove(pick(moves)); // 4-8 moves
     for (const k in m.sexp) m.sexp[k] = Math.random() * 65536 | 0;
     return A.socialInternals.monOut(m, false);
   });

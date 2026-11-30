@@ -38,12 +38,12 @@
     const ask = q => ui && ui.askYesNo ? ui.askYesNo(q) : G.ask(q);
     if (m.moves.find(x => x.id === mv)) return false;
     const mn = G.moveName(mv);
-    if (m.moves.length < 4) { m.addMove(mv); G.sfx && G.sfx('learn'); yield* say(m.name + ' learned ' + mn + '!'); return true; }
+    if (m.moves.length < G.MAX_MOVES) { m.addMove(mv); G.sfx && G.sfx('learn'); yield* say(m.name + ' learned ' + mn + '!'); return true; }
     for (;;) {
-      yield* say(m.name + ' is trying to learn ' + mn + '!\fBut, ' + m.name + " can't learn more than 4 moves!");
+      yield* say(m.name + ' is trying to learn ' + mn + '!\fBut, ' + m.name +  " can't learn more than " + G.MAX_MOVES + ' moves!');
       if (yield* ask('Delete an older move to make room for ' + mn + '?')) {
         yield* say('Which move should be forgotten?');
-        const r = yield* G.choose(m.moves.map(x => G.moveName(x.id)), { x: 180, y: 40 });
+        const r = yield* G.choose(m.moves.map(x => G.moveName(x.id)), { x: 180, y: m.moves.length > 5 ? 4 : 40 });
         if (r >= 0) {
           const hm = G.DATA.hmMoves.includes(m.moves[r].id);
           if (hm) { yield* say('HM techniques can\'t be deleted!'); continue; }
@@ -253,14 +253,16 @@
   const LONE_IDX = { BROCK: 1, MISTY: 2, LT_SURGE: 3, ERIKA: 4, KOGA: 5, BLAINE: 7, SABRINA: 6, GIOVANNI: 8 };
   const TRAINER_ITEMS = { MISTY: ['X_DEFEND'], LT_SURGE: ['X_SPEED'], ERIKA: ['SUPER_POTION'], KOGA: ['X_ATTACK'], SABRINA: ['HYPER_POTION'], BLAINE: ['SUPER_POTION'], GIOVANNI: ['GUARD_SPEC'],
     LORELEI: ['SUPER_POTION'], BRUNO: ['X_DEFEND'], AGATHA: ['SUPER_POTION'], LANCE: ['HYPER_POTION'], RIVAL2: ['POTION'], RIVAL3: ['FULL_RESTORE'] };
-  G.makeTrainerParty = function (cls, n) {
+  G.makeTrainerParty = function (cls, n, raw) {
     const parties = G.DATA.parties[cls] || [];
-    const party = (parties[n - 1] || parties[0] || [[5, 'RATTATA']]).map(([lv, sp]) => new G.Mon(sp, lv, { ot: cls, otId: 1, dvs: { atk: 9, def: 8, spd: 8, spc: 8 } })); // Gen 1 trainer DVs
+    let list = parties[n - 1] || parties[0] || [[5, 'RATTATA']];
+    if (!raw && G.qol && G.qol.scaleParty) list = G.qol.scaleParty(list); // LEVEL SCALING (src/game/qol.js)
+    const party = list.map(([lv, sp]) => new G.Mon(sp, lv, { ot: cls, otId: 1, dvs: { atk: 9, def: 8, spd: 8, spc: 8 } })); // Gen 1 trainer DVs
     // special moves
     if (LONE_IDX[cls]) { for (const [idx, mv] of G.DATA.loneMoves) if (idx === LONE_IDX[cls] || (idx === Math.ceil(LONE_IDX[cls] / 2) && false)) {} }
     const lone = { BROCK: 'BIDE', MISTY: 'BUBBLEBEAM', LT_SURGE: 'THUNDERBOLT', ERIKA: 'MEGA_DRAIN', KOGA: 'TOXIC', SABRINA: 'PSYWAVE', BLAINE: 'FIRE_BLAST', GIOVANNI: 'FISSURE' }[cls];
-    if (lone) { const m = party[party.length - 1]; if (!m.moves.find(x => x.id === lone)) { if (m.moves.length >= 4) m.replaceMove(3, lone); else m.addMove(lone); } }
-    for (const [tc, mv] of G.DATA.teamMoves) if (tc === cls) for (const m of party) { if (!m.moves.find(x => x.id === mv)) { if (m.moves.length >= 4) m.replaceMove(3, mv); else m.addMove(mv); } }
+    if (lone) { const m = party[party.length - 1]; if (!m.moves.find(x => x.id === lone)) { if (m.moves.length >= G.MAX_MOVES) m.replaceMove(G.MAX_MOVES - 1, lone); else m.addMove(lone); } }
+    for (const [tc, mv] of G.DATA.teamMoves) if (tc === cls) for (const m of party) { if (!m.moves.find(x => x.id === mv)) { if (m.moves.length >= G.MAX_MOVES) m.replaceMove(G.MAX_MOVES - 1, mv); else m.addMove(mv); } }
     return party;
   };
   // Red's battle music rules: gym leaders in their gym and LANCE get the leader theme, RIVAL3 the final battle;

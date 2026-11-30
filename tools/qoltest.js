@@ -1,6 +1,6 @@
 // QoL checks (src/game/qol.js): settings, fast-forward, FIGHT menu info, bars, prompts, EXP SHARE, escape, running,
 // repel reminder, no-encounter mode, HMs without teaching, PC/FLY in the START menu, bag, DVs, MOVE MANIAC, trade
-// evolutions, Safari red zone, autosave, old saves and the type-chart fix.   node tools/qoltest.js [shots-dir]
+// evolutions, Safari catches, autosave, old saves and the type-chart fix.   node tools/qoltest.js [shots-dir]
 'use strict';
 const H = require('./headless.js');
 const SHOTS = process.argv[2] || null;
@@ -31,23 +31,23 @@ const settle = (G, task, maxF, pressA) => { for (let f = 0; f < (maxF || 20000) 
   tapA(G); ok('A changes the highlighted setting (BATTLE SPEED 1x -> 2x)', G.qol.get('battleSpeed') === 2);
   H.tap(G, 'right', 4); ok('RIGHT changes it too (2x -> 3x)', G.qol.get('battleSpeed') === 3);
   H.tap(G, 'left', 4); H.tap(G, 'left', 4); ok('LEFT goes back (-> 1x)', G.qol.get('battleSpeed') === 1);
-  // touch: tap the EXP. SHARE row (select), tap again (change)
-  const idx = sc.rows.findIndex(o => o.key === 'expShare');
+  // touch: tap the LEVEL SCALING row (select), tap again (change)
+  const idx = sc.rows.findIndex(o => o.key === 'levelScale');
   sc.sel = idx; sc.follow();
   const y = 26 + (idx - sc.top) * 14 + 4;
   G.input.injected.pointer = { x: 100, y, click: true }; run(G, 3);
-  ok('tap on the selected row changes it (EXP. SHARE OFF -> ON)', G.qol.get('expShare') === true);
+  ok('tap on the selected row changes it (LEVEL SCALING MILD -> FULL)', G.qol.get('levelScale') === 'full');
   const pr = JSON.parse(ctx.localStorage.getItem('claudered_qol_prefs'));
-  ok('settings saved to localStorage', pr && pr.expShare === true);
+  ok('settings saved to localStorage', pr && pr.levelScale === 'full');
   H.tap(G, 'b', 4); run(G, 4);
   ok('B closes SETTINGS', t.done);
-  ok('settings live in the save data (state.options)', G.state.options.expShare === true);
+  ok('settings live in the save data (state.options)', G.state.options.levelScale === 'full');
   const ns = G.newState();
-  ok('a new game starts with the last settings used', ns.options.expShare === true && ns.options.textSpeed === 3);
+  ok('a new game starts with the last settings used', ns.options.levelScale === 'full' && ns.options.textSpeed === 3);
   // AUTO battle rows control G.autoBattle
   G.qol.set('autoBattle', true); ok('AUTO BATTLE setting drives the AUTO pill', G.autoBattle.on === true);
-  G.qol.set('autoCatch', false); ok('AUTO: STOP TO CATCH setting drives catch mode', G.autoBattle.catch === false);
-  G.qol.set('autoBattle', false); G.qol.set('autoCatch', true);
+  ok('no AUTO catch-mode setting any more (CATCH is a command)', !G.qol.OPTS.some(o => o.key === 'autoCatch'));
+  G.qol.set('autoBattle', false);
   // start menu items
   G.state.party.push(new G.Mon('PIKACHU', 10));
   const sm = G.spawnScript(G.startMenu()); run(G, 3);
@@ -61,7 +61,7 @@ const settle = (G, task, maxF, pressA) => { for (let f = 0; f < (maxF || 20000) 
   const { G } = boot('?map=PalletTown&x=5&y=6');
   const D = {}; for (const o of G.qol.OPTS) if (o.key) D[o.key] = G.qol.get(o.key);
   ok('defaults: QoL on, difficulty changers off', D.textSpeed === 3 && D.battleStyle === 'set' && D.moveInfo && D.easyEscape && D.holdSkip && D.easyHM && D.repelPrompt && D.bigBag && D.tradeEvo && D.autosave && D.pcAnywhere && D.fastBike
-    && D.noEncounters === false && D.expShare === false && D.alwaysRun === false && D.battleSpeed === 1 && D.hpBars === 'fast', JSON.stringify(D));
+    && D.noEncounters === false && D.expShare === true && D.levelScale === 'mild' && D.alwaysRun === false && D.battleSpeed === 1 && D.hpBars === 'fast', JSON.stringify(D));
 }
 
 // ---------- old save ----------
@@ -142,8 +142,10 @@ const settle = (G, task, maxF, pressA) => { for (let f = 0; f < (maxF || 20000) 
     return p.map((m, i) => m.exp - before[i]);
   };
   const off = gain(false), on = gain(true);
-  ok('EXP. SHARE OFF: only the battler gains', off[0] > 0 && off[1] === 0 && off[2] === 0, off.join('/'));
-  ok('EXP. SHARE ON: battler full share, bench half', on[0] === off[0] && on[1] === Math.floor(on[0] / 2) && on[2] === on[1], on.join('/'));
+  ok('EXP. SHARE is locked on: turning it off does nothing', G.qol.get('expShare') === true && off.join() === on.join(), off.join('/'));
+  ok('EXP. SHARE: battler full share, bench half', on[0] > 0 && on[1] === Math.floor(on[0] / 2) && on[2] === on[1], on.join('/'));
+  G.bag.add('EXP_ALL', 1); const withAll = gain(true);
+  ok('...the same with an EXP.ALL in the bag', withAll.join() === on.join(), withAll.join('/'));
 }
 { // switch prompt (SET = no "Will you change POKéMON?")
   const { G } = boot();
@@ -300,27 +302,24 @@ const settle = (G, task, maxF, pressA) => { for (let f = 0; f < (maxF || 20000) 
   ok('normal level evolutions untouched (Charmander 16)', new G.Mon('CHARMANDER', 16).evoByLevel() === 'CHARMELEON');
 }
 
-// ---------- Safari red zone ----------
+// ---------- Safari: every SAFARI BALL catches ----------
 {
   const { G } = boot('?map=SafariZoneCenter&x=14&y=24');
   G.state.party = [new G.Mon('PIKACHU', 20)]; G.state.safariBalls = 30; G.state.safariSteps = 500;
-  let caughtRed = 0, tries = 0;
+  let caught = 0, tries = 0;
   for (let k = 0; k < 20; k++) {
     const b = new G.Battle({ type: 'wild', safari: true, enemyParty: [new G.Mon('CHANSEY', 25)] });
     const ui = { *msg() {}, *anim() {}, *hitFlash() {}, *syncHp() {}, *flee() {}, *ballThrow() {}, *dexEntry() {} };
     b.ui = ui; const E = b.mon(b.e);
-    let g = b.safariAction('rock'), r; do r = g.next(); while (!r.done);
-    if (k === 0) ok('a ROCK knocks a Safari POKéMON\'s HP down', E.hp < E.maxhp && E.hp >= 1, E.hp + '/' + E.maxhp);
-    let guard = 0; while (!G.inRedZone(E) && guard++ < 20) { g = b.safariAction('rock'); do r = g.next(); while (!r.done); if (r.value === 'fled') break; }
-    if (!G.inRedZone(E)) continue;
+    let g, r;
+    if (k === 0) { g = b.safariAction('rock'); do r = g.next(); while (!r.done); ok('a ROCK leaves HP alone again (no need to wear it down)', E.hp === E.maxhp, E.hp + '/' + E.maxhp); }
     tries++;
     const old = G.receiveMon; G.receiveMon = function* () { return 'party'; };
     g = b.throwBall('SAFARI_BALL'); do r = g.next(); while (!r.done);
     G.receiveMon = old;
-    if (r.value === 'caught') caughtRed++;
+    if (r.value === 'caught') caught++;
   }
-  ok('...never below 1 HP', true);
-  ok('Safari: a SAFARI BALL in the red zone always catches (even CHANSEY)', tries > 0 && caughtRed === tries, caughtRed + '/' + tries);
+  ok('Safari: a SAFARI BALL always catches, at full HP (even CHANSEY)', caught === tries, caught + '/' + tries);
 }
 
 // ---------- autosave ----------

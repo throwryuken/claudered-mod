@@ -17,11 +17,11 @@
     { cat: 'BATTLE' },
     { key: 'battleSpeed', label: 'BATTLE SPEED', vals: [1, 2, 3], labels: ['1x', '2x', '3x'], def: 1, desc: 'Speeds up battle text and animations. In battle, press START or tap the >> button.' },
     { key: 'autoBattle', label: 'AUTO BATTLE', ...ON_OFF, def: false, ext: true, desc: 'Picks the best attack for you each turn. In battle, press SELECT or tap AUTO.' },
-    { key: 'autoCatch', label: 'AUTO: STOP TO CATCH', ...ON_OFF, def: true, ext: true, desc: 'AUTO stops when a wild POKéMON\'s HP is in the red so you can throw a ball.' },
     { key: 'hpBars', label: 'HP/EXP BARS', vals: ['normal', 'fast', 'instant'], labels: ['NORMAL', 'FAST', 'INSTANT'], def: 'fast', desc: 'How quickly the HP and EXP bars move.' },
     { key: 'moveInfo', label: 'MOVE INFO', ...ON_OFF, def: true, desc: 'FIGHT menu shows type matchups (green = super effective), power and accuracy.' },
     { key: 'battleStyle', label: 'SWITCH PROMPT', vals: ['set', 'shift'], labels: ['OFF', 'ON'], def: 'set', desc: 'Asks "Will you change POKéMON?" when a trainer sends out the next one.' },
-    { key: 'expShare', label: 'EXP. SHARE', ...ON_OFF, def: false, desc: 'Whole team earns EXP: the battler gets a full share, the others half. Makes the game easier.' },
+    { key: 'expShare', label: 'EXP. SHARE', vals: [true], labels: ['ALWAYS ON'], def: true, locked: true, desc: 'Always on: every POKéMON in your team earns EXP. The battler gets a full share, the rest half.' },
+    { key: 'levelScale', label: 'LEVEL SCALING', vals: ['off', 'mild', 'full'], labels: ['OFF', 'MILD', 'FULL'], def: 'mild', desc: 'Wild and trainer POKéMON keep up with your team. MILD: your average level. FULL: your top level.' },
     { key: 'easyEscape', label: 'ALWAYS ESCAPE', ...ON_OFF, def: true, desc: 'RUN always works in wild battles.' },
     { key: 'battleAnim', label: 'BATTLE ANIMATIONS', ...ON_OFF, def: true, desc: 'Show attack animations.' },
     { cat: 'EXPLORING' },
@@ -54,14 +54,16 @@
   }
   function get(k) {
     const o = BY[k];
-    if (o && o.ext) { const ab = AB(); if (!ab) return o.def; return k === 'autoBattle' ? !!ab.on : ab.catch !== undefined ? !!ab.catch : o.def; }
+    if (o && o.locked) return o.def;
+    if (o && o.ext) { const ab = AB(); return ab ? !!ab.on : o.def; }
     const O = G.state && G.state.options, v = O ? O[k] : undefined;
     if (v !== undefined) return o && o.loose ? v !== false : v;
     return o ? o.def : undefined;
   }
   function set(k, v) {
     const o = BY[k];
-    if (o && o.ext) { const ab = AB(); if (!ab) return; if (k === 'autoBattle') ab.set(v); else if (ab.setCatch) ab.setCatch(v); else ab.catch = v; return; }
+    if (o && o.locked) return;
+    if (o && o.ext) { const ab = AB(); if (ab) ab.set(v); return; }
     if (!G.state) return;
     G.state.options = G.state.options || {};
     G.state.options[k] = v;
@@ -212,8 +214,61 @@
     }
     // autosave on walking into a town (not just stepping between its own buildings and streets)
     if (prev && prev !== name && this.map.outdoor && /(Town|City|Island|Plateau)$/.test(name)) Q.pendingSave = true;
+    // walking in the door of a POKéMON CENTER heals the whole party: no talking to the nurse needed
+    if (prev && prev !== name && /Pokecenter$/.test(name) && !/Pokecenter$/.test(prev) && G.state && G.state.party.length) G.spawnScript(centerHeal(), 'center_heal');
     return r;
   };
+  function centerHeal() {
+    for (const m of G.state.party) m.healFull();
+    const town = G.state.lastOutdoor, spot = G.BLACKOUT_SPOTS && G.BLACKOUT_SPOTS[town];
+    if (spot) G.state.lastHealTown = { map: town, x: spot[0], y: spot[1] }; // a blackout brings you back here, as with the nurse
+    Q.centerHeals = (Q.centerHeals || 0) + 1;
+    return (function* () {
+      for (let i = 0; i < 90 && (G.fadeLevel > 0 || (G.ow && G.ow.player && G.ow.player.moving)); i++) yield; // let the door fade finish
+      G.music && G.music('heal', true);
+      yield* G.say('Welcome! Your POKéMON were\nhealed to full health!');
+    })();
+  }
+  Q.centerHeal = centerHeal;
+
+  // ---------------- level scaling: wild and trainer POKéMON keep up with the party (never below their normal level) ----------------
+  function scaleTarget() {
+    const mode = get('levelScale'), P2 = (G.state && G.state.party) || [];
+    if (!mode || mode === 'off' || !P2.length || (G.autoBattle && G.autoBattle.sim)) return 0;
+    const lv = P2.map(m => m.level);
+    return mode === 'full' ? Math.max(...lv) : Math.round(lv.reduce((a, b) => a + b, 0) / lv.length);
+  }
+  // a POKéMON scaled up past its evolution level shows up evolved (level evolutions only)
+  function grownSpecies(sp, lv) {
+    for (let k = 0; k < 3; k++) {
+      const d = G.DATA.species[sp], e = d && (d.evos || []).find(x => x.type === 'level' && lv >= x.level && G.DATA.species[x.to]);
+      if (!e) break; sp = e.to;
+    }
+    return sp;
+  }
+  // wild: MILD lands 1-3 under the team's average, FULL 0-2 under its top level
+  function scaleWild(sp, lv, rand) {
+    const t = scaleTarget(); if (!t) return [sp, lv];
+    const r = rand || Math.random, full = get('levelScale') === 'full';
+    const want = t - (full ? Math.floor(r() * 3) : 1 + Math.floor(r() * 3));
+    const nl = Math.min(100, Math.max(lv, want));
+    return [nl > lv ? grownSpecies(sp, nl) : sp, nl];
+  }
+  // trainers: the whole team moves up together so the ace stays on top (MILD: ace at your average, FULL: ace at your top level + 1)
+  function scaleParty(list) {
+    const t = scaleTarget(); if (!t || !list.length) return list;
+    const top = Math.max(...list.map(([lv]) => lv)), shift = Math.max(0, t + (get('levelScale') === 'full' ? 1 : 0) - top);
+    if (!shift) return list;
+    return list.map(([lv, sp]) => { const nl = Math.min(100, lv + shift); return [nl, grownSpecies(sp, nl)]; });
+  }
+  Object.assign(Q, { scaleTarget, scaleWild, scaleParty, grownSpecies });
+  {
+    const oWild = G.startWildBattle;
+    G.startWildBattle = function* (species, level, opts) {
+      if (!(opts && (opts.noScale || opts.pvp))) [species, level] = scaleWild(species, level);
+      return yield* oWild.call(this, species, level, opts);
+    };
+  }
 
   // ---------------- the MOVE MANIAC (Viridian City POKéMON CENTER): remember or forget moves ----------------
   const TUTOR_ID = 'QOL_MOVE_MANIAC';

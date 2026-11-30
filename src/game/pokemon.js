@@ -2,6 +2,7 @@
 (function (G) {
   'use strict';
   const D = () => G.DATA;
+  G.MAX_MOVES = 8; // THROWRYUKEN EDITION: every POKéMON can know 8 moves (old saves with 4 load as they are)
   const rnd = n => Math.floor(Math.random() * n);
 
   function expForLevel(growth, n) {
@@ -58,12 +59,12 @@
       if (sp.fixedMoves) { for (const id of sp.fixedMoves) { const m = D().moves[id]; if (m) this.moves.push({ id, pp: m.pp, max: m.pp, ups: 0 }); } return; }
       const list = sp.moves1.slice();
       for (const [lv, mv] of sp.learn) if (lv <= this.level && !list.includes(mv)) list.push(mv);
-      for (const m of list.slice(-4)) this.addMove(m);
+      for (const m of list.slice(-G.MAX_MOVES)) this.addMove(m);
     }
     addMove(id) {
       const m = D().moves[id]; if (!m) return false;
       if (this.moves.find(x => x.id === id)) return false;
-      if (this.moves.length >= 4) return false;
+      if (this.moves.length >= G.MAX_MOVES) return false;
       this.moves.push({ id, pp: m.pp, max: m.pp, ups: 0 });
       return true;
     }

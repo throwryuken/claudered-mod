@@ -4,6 +4,12 @@
   const { Surface, hex, rgb, mix, hash2 } = G.gfx;
   const P = G.PAL, F = G.font, UI = () => G.ui;
   const INK = hex('#3a3a4c'), INK_SH = hex('#d6d4cc');
+  // the FIGHT box: up to 8 moves in 2 columns x 4 rows (index = row * 2 + column)
+  const MOVE_GRID = G.MOVE_GRID = {
+    fx: 3, fy: 126, fw: 214, fh: 52, x: 18, dx: 102, y: 133, dy: 11,
+    cell(i) { return { x: this.x + (i % 2) * this.dx, y: this.y + Math.floor(i / 2) * this.dy }; },
+    hit(i, Pt) { const c = this.cell(i); return Pt.in(c.x - 10, c.y - 3, this.dx, this.dy); },
+  };
   const E_POS = { x: 236, y: 78 }, P_POS = { x: 84, y: 134 };
   const TYPE_COL = {
     NORMAL: '#a8a878', FIRE: '#f08030', WATER: '#6890f0', GRASS: '#78c850', ELECTRIC: '#f8d030', ICE: '#98d8d8', FIGHTING: '#c03028',
@@ -296,16 +302,24 @@
       yield* this.shinyBounce(k);
     }
     *chooseAction(b) {
-      const m = b.mon(b.p);
-      const items = b.safari ? ['BALL×' + (G.state.safariBalls || 0), 'BAIT', 'ROCK', 'RUN'] : ['FIGHT', 'PKMN', 'ITEM', 'RUN'];
+      const m = b.mon(b.p), AB = G.autoBattle;
+      const items = b.safari ? ['BALL×' + (G.state.safariBalls || 0), 'BAIT', 'ROCK', 'RUN'] : ['FIGHT', 'CATCH', 'BAG', 'PKMN', 'RUN'];
       for (;;) {
-        if (G.autoBattle && G.autoBattle.active(b)) { const r = yield* G.autoBattle.turn(this, b); if (r) return r; } // AUTO: picks the move
-        this.box = { lines: F.wrap('What will ' + m.name + ' do?', 150), chars: 999, waiting: false };
-        const act = yield* this.gridMenu(items, this.lastAction || 0);
+        // AUTO picks the move, except at the start of every battle: the menu comes up first so you can CATCH, use the BAG,
+        // switch or RUN (FIGHT hands the battle to AUTO)
+        if (AB && AB.active(b) && (this.startShown || AB.sim)) { const r = yield* AB.turn(this, b); if (r) return r; }
+        const firstMenu = !this.startShown;
+        this.startShown = true;
+        const lines = F.wrap('What will ' + m.name + ' do?', b.safari ? 150 : 140);
+        if (firstMenu && AB && AB.active(b) && lines.length < 2) lines.push('FIGHT: AUTO battles');
+        this.box = { lines, chars: 999, waiting: false };
+        const off = b.safari ? [] : [false, !this.canCatch(b), false, false, false]; // CATCH grays out when it can't be used
+        const act = yield* this.gridMenu(items, Math.min(this.lastAction || 0, items.length - 1), { cols: b.safari ? 2 : 3, off });
         if (act < 0) continue;
         this.lastAction = act;
         if (b.safari) return { type: 'safari', what: ['ball', 'bait', 'rock', 'run'][act] };
         if (act === 0) {
+          if (AB && AB.active(b)) { const r = yield* AB.turn(this, b); if (r) return r; continue; } // FIGHT with AUTO on: AUTO takes it from here
           // asleep or frozen: FIGHT skips the move menu and the turn plays out (the move isn't used anyway)
           if (m.status === 'SLP' || m.status === 'FRZ') {
             const ml = b.moveList(b.p), v = b.p.v, ok = i => ml[i] && ml[i].pp > 0 && !(v.disabled && v.disabled.move === ml[i].id);
@@ -316,7 +330,12 @@
           if (slot < 0) continue;
           return { type: 'fight', slot };
         }
-        if (act === 1) {
+        if (act === 1) { // CATCH: the best ball in the bag, and every throw catches
+          const ball = this.canCatch(b) && AB.bestBall();
+          if (!ball) continue;
+          return { type: 'item', item: ball };
+        }
+        if (act === 3) {
           const idx = yield* this.partyMenu(false);
           if (idx < 0) continue;
           return { type: 'switch', index: idx };
@@ -327,22 +346,36 @@
           if (!r) continue;
           return { type: 'item', item: r.item, target: r.target };
         }
-        if (act === 3) return { type: 'run' };
+        if (act === 4) return { type: 'run' };
       }
     }
-    *gridMenu(items, sel) {
-      const self = this;
+    // CATCH works in wild battles only (not trainers, link or versus battles), on a POKéMON that can be caught, with a ball in the bag
+    canCatch(b) { return !!(b.wild && !b.safari && !b.o.pvp && !b.o.noCatch && G.autoBattle && G.autoBattle.hasBalls()); }
+    *gridMenu(items, sel, opt) {
+      const self = this, cols = (opt && opt.cols) || 2, off = (opt && opt.off) || [], rows = Math.ceil(items.length / cols);
+      const L = cols === 3 ? { x: 160, w: 156, cw: 48 } : { x: 186, w: 130, cw: 58 }, y = 136, h = 42;
+      const at = i => ({ x: L.x + 16 + (i % cols) * L.cw + (cols === 2 ? 2 : 0), y: y + 8 + Math.floor(i / cols) * 15 });
+      const GRAY = hex('#a8a8b4');
+      if (off[sel]) sel = 0;
       const menu = this.menu = {
-        kind: 'action', sel: sel || 0, done: false, result: -1,
+        kind: 'action', sel: sel || 0, done: false, result: -1, items, off,
         draw(s) {
-          const x = 186, y = 136, w = 130, h = 42;
-          G.ui.frame(s, x, y, w, h);
+          G.ui.frame(s, L.x, y, L.w, h);
           items.forEach((it, i) => {
-            const cx = x + 18 + (i % 2) * 58, cy = y + 8 + Math.floor(i / 2) * 15;
-            G.ui.text(s, it, cx, cy);
-            if (i === menu.sel) G.ui.cursor(s, cx - 10, cy, self.t);
+            const c = at(i);
+            G.ui.text(s, it, c.x, c.y, off[i] ? GRAY : undefined, off[i] ? hex('#e4e4ea') : undefined);
+            if (i === menu.sel) G.ui.cursor(s, c.x - 10, c.y, self.t);
           });
         },
+      };
+      const move = (dx, dy) => {
+        let r = Math.floor(menu.sel / cols), c = menu.sel % cols;
+        for (let k = 0; k < cols * rows; k++) {
+          if (dx) c = (c + dx + cols) % cols; else r = (r + dy + rows) % rows;
+          let i = r * cols + c;
+          if (i >= items.length) { if (dy) i = items.length - 1; else continue; }
+          if (!off[i]) { if (i !== menu.sel && G.sfx) G.sfx('cursor'); menu.sel = i; return; }
+        }
       };
       for (;;) {
         yield;
@@ -354,13 +387,16 @@
           continue;
         }
         if (Pt && (Pt.moved || Pt.pressed) && Pt.inside) { // hover/tap a cell; the click arrives as A
-          const i = items.findIndex((_, k) => Pt.in(186 + 8 + (k % 2) * 58, 136 + 6 + Math.floor(k / 2) * 15, 58, 15));
-          if (i >= 0) menu.sel = i; else if (Pt.pressed) Pt.consume();
+          const i = items.findIndex((_, k) => { const c = at(k); return Pt.in(c.x - 10, c.y - 2, L.cw, 15); });
+          if (i >= 0 && !off[i]) menu.sel = i; else if (Pt.pressed) Pt.consume();
         }
-        if (I.pressed.left || I.pressed.right) { menu.sel ^= 1; if (G.sfx) G.sfx('cursor'); }
-        if (I.pressed.up || I.pressed.down) { menu.sel ^= 2; if (G.sfx) G.sfx('cursor'); }
-        if (I.pressed.a) { if (G.sfx) G.sfx('select'); this.menu = null; return menu.sel; }
-        if (I.pressed.b) { menu.sel = 3; }
+        if (I.pressed.left) move(-1, 0); else if (I.pressed.right) move(1, 0);
+        else if (I.pressed.up) move(0, -1); else if (I.pressed.down) move(0, 1);
+        if (I.pressed.a) {
+          if (off[menu.sel]) { if (G.sfx) G.sfx('cursor'); continue; }
+          if (G.sfx) G.sfx('select'); this.menu = null; return menu.sel;
+        }
+        if (I.pressed.b) { menu.sel = items.length - 1; }
       }
     }
     *moveMenu(b) {
@@ -369,14 +405,16 @@
       const menu = this.menu = {
         kind: 'moves', sel: Math.min(this.lastMove || 0, moves.length - 1),
         draw(s) {
-          G.ui.frame(s, 3, 136, 214, 42, 'gray');
+          // up to 8 moves: 2 columns x 4 rows in a slightly taller box, in the crisp mid-size font
+          const R = MOVE_GRID;
+          G.ui.frame(s, R.fx, R.fy, R.fw, R.fh, 'gray');
           const info = G.qol && G.qol.get('moveInfo'); // QoL: names tinted by how well they work on the foe
           moves.forEach((mv, i) => {
-            const cx = 20 + (i % 2) * 100, cy = 144 + Math.floor(i / 2) * 15;
+            const c = R.cell(i);
             const ef = info ? G.qol.moveEffect(b, mv.id) : null;
-            G.ui.text(s, G.moveName(mv.id), cx, cy, ef && ef.col ? hex(ef.col) : undefined);
-            if (i === menu.swap && i !== menu.sel) F.draw(s, '▶', cx - 10, cy, hex('#9890b8')); // the move picked to swap
-            if (i === menu.sel) G.ui.cursor(s, cx - 10, cy, self.t);
+            F.drawMid(s, G.moveName(mv.id), c.x, c.y, ef && ef.col ? hex(ef.col) : INK, INK_SH);
+            if (i === menu.swap && i !== menu.sel) F.drawMid(s, '▶', c.x - 8, c.y, hex('#9890b8')); // the move picked to swap
+            if (i === menu.sel) F.drawMid(s, '▶', c.x - 8 + ((Math.floor(self.t / 16) % 2) ? 1 : 0), c.y, INK, INK_SH);
           });
           const mv = moves[menu.sel], md = G.DATA.moves[mv.id];
           G.ui.frame(s, 220, 136, 96, 42, 'gray');
@@ -394,7 +432,7 @@
         yield;
         const I = G.input, n = moves.length, Pt = G.pointer;
         if (Pt && (Pt.moved || Pt.pressed) && Pt.inside) {
-          const i = moves.findIndex((_, k) => Pt.in(10 + (k % 2) * 100, 142 + Math.floor(k / 2) * 15, 100, 15));
+          const i = moves.findIndex((_, k) => MOVE_GRID.hit(k, Pt));
           if (i >= 0) menu.sel = i; else if (Pt.pressed) Pt.consume();
         }
         if (I.pressed.left && menu.sel % 2 === 1) menu.sel--;

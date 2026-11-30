@@ -36,10 +36,14 @@
     G.startGame(st);
     // dev helpers: ?battle=SPECIES&lv=N starts a wild battle with a sample party; ?hour=H forces time of day
     if (param('hour')) G.forceHour = +param('hour');
-    if (param('battle')) {
-      G.state.party.push(new G.Mon(param('mon') || 'CHARMANDER', +(param('plv') || 12)));
-      G.bag.add('POKE_BALL', 5);
-      G.spawnScript(G.startWildBattle(param('battle'), +(param('lv') || 5)));
+    // &trainer=CLASS&tn=N starts a trainer battle instead; &moves=A,B,... sets the sample POKéMON's moves (up to 8); &balls=N (0 = none)
+    if (param('battle') || param('trainer')) {
+      const mv = param('moves') ? String(param('moves')).toUpperCase().split(',').map(x => x.trim()).filter(x => G.DATA.moves[x]) : [];
+      G.state.party.push(new G.Mon(param('mon') || 'CHARMANDER', +(param('plv') || 12), mv.length ? { moves: mv } : {}));
+      const nb = param('balls') !== null && param('balls') !== undefined && param('balls') !== '' ? +param('balls') : 5;
+      if (nb > 0) G.bag.add('POKE_BALL', nb);
+      if (param('trainer') && G.DATA.parties[String(param('trainer')).toUpperCase()]) G.spawnScript(G.startTrainerBattle(String(param('trainer')).toUpperCase(), +(param('tn') || 1)));
+      else if (param('battle')) G.spawnScript(G.startWildBattle(param('battle'), +(param('lv') || 5)));
     }
   };
   if (!window.HEADLESS) {
