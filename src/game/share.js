@@ -454,7 +454,7 @@
     G.state = G.newState();
     Object.assign(G.state, { name: m.name, rival: m.rival, badges: m.badges, look: m.look });
     G.applyLook(m.look);
-    const card = G.shareCard(m.a), btns = ['PLAY POKéMON CLAUDE RED', 'SAVE PNG'];
+    const card = G.shareCard(m.a), btns = ['PLAY POKéMON THROWRYUKEN', 'SAVE PNG'];
     const scene = { opaque: true, modal: true, sel: 0, t: 0, msg: '', msgT: 0, rects: [], update(f) {
       this.t++; if (this.msgT > 0) this.msgT--; if (!f) return;
       const I = G.input.pressed, Pt = G.pointer;
