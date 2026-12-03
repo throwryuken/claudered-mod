@@ -147,7 +147,7 @@ def main() -> int:
                 page.wait_for_timeout(800)
                 boot = page.evaluate(BOOT_CHECK)
                 rec["boot"] = boot
-                if boot.get("title") != "POKéMON THROWRYUKEN EDITION":
+                if boot.get("title") != "Pokémon Throwryuken Edition":
                     fails.append("title=" + str(boot.get("title")))
                 if not boot.get("hasG") or not boot.get("hasInput"):
                     fails.append("game did not boot")
