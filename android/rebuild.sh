@@ -36,11 +36,11 @@ echo "==> assembleDebug (debug-signed; no release keystore)"
 
 mkdir -p outputs
 APK_SRC="android/app/build/outputs/apk/debug/app-debug.apk"
-APK_DST="outputs/POKEMON-THROWRYUKEN-EDITION-v1.2.0.APK"
+APK_DST="outputs/POKEMON-THROWRYUKEN-EDITION-v1.2.1.APK"
 cp -f "$APK_SRC" "$APK_DST"
 SHA="$(sha256sum "$APK_DST" | awk '{print $1}')"
 SIZE="$(wc -c < "$APK_DST" | tr -d ' ')"
-echo "$SHA  $APK_DST" | tee outputs/POKEMON-THROWRYUKEN-EDITION-v1.2.0.APK.sha256
+echo "$SHA  $APK_DST" | tee outputs/POKEMON-THROWRYUKEN-EDITION-v1.2.1.APK.sha256
 echo "==> wrote $APK_DST  (${SIZE} bytes)"
 echo "==> sha256 $SHA"
 echo "==> signing: debug (standard Android debug keystore). Not a release key."

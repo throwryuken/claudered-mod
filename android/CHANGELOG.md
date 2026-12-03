@@ -2,6 +2,10 @@
 
 Dates are America/Denver.
 
+## 1.2.1 — 2026-12-03
+
+Game 4c67461. Page metadata (OG, Twitter, canonical, screen-reader copy) retitled to Pokémon Throwryuken Edition; Levy Street / claudered.dev / hello@levystreet.com entries and JSON-LD dropped. Dead G.track analytics call sites removed. Intro LEVY ST. GAMES card, logo, and Celadon office art kept. versionCode 7. Still debug-signed with the same Android debug key as v1.0.0–v1.2.0.
+
 ## 1.2.0 — 2026-12-03
 
 Game 681915c. Removed the "Keep your save safe" account popup (it used to open after a manual START-menu SAVE), the signup/login UI, cloud-save/account calls, the Levy St. newsletter and hit-counter pings, SETTINGS promo links, and gameplay analytics. Local saves (localStorage) are unchanged. Fan-project credit line kept. versionCode 6. Still debug-signed with the same Android debug key as v1.0.0–v1.1.3.
