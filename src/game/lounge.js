@@ -473,7 +473,7 @@
   function* roster() {
     if (net.state !== 'online') { yield* say(net.error === 'version' ? 'A new version of the game is out! Reload the page to join the lounge.' : 'Connecting to the SOCIAL ZONE... try again in a moment.'); return; }
     const list = [...ghosts.values()].sort((a, b) => a.name.localeCompare(b.name));
-    if (!list.length) { yield* say("Nobody else is in the lounge right now.\fSend a friend to claudered.dev and meet them here!"); return; }
+    if (!list.length) { yield* say("Nobody else is in the lounge right now.\fSend a friend to this same page and meet them here!"); return; }
     const label = g => g.name + ({ queue: '  WANTS A BATTLE', battle: '  IN BATTLE', trade: '  TRADING', away: '  AWAY', menu: '  BUSY' }[g.s] || '');
     const r = yield* G.choose(list.map(label).concat(['CANCEL']), { x: 60, y: 4, w: 254 });
     if (r >= 0 && r < list.length) yield* playerMenu(list[r]);

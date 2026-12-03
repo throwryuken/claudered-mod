@@ -50,10 +50,7 @@ with sync_playwright() as p:
     pg.evaluate("(()=>{G.state.everSaved=true;G.state.options.autosave=true;G.ow.load('Route1',10,30,'up');G.ow.load('PalletTown',5,6,'down')})()"); time.sleep(1.2)
     ok('autosave on entering a town flashes SAVED in the HUD', pg.evaluate("G.hud.state.flash>0"))
     pg.screenshot(path=ART + 'fold_hud_saved.png')
-    ok('SETTINGS keeps the links (GET UPDATES / GUIDES / CONTACT / GITHUB)', pg.evaluate("G.qol.OPTS.filter(o=>o.link).map(o=>o.link).join(',')") == 'updates,guides,mail,github')
-    pg.evaluate("G.pageBar_open('updates')"); time.sleep(0.3)
-    ok('GET UPDATES opens the sign-up box', pg.evaluate("getComputedStyle(document.getElementById('lsbar')).display!=='none'&&document.getElementById('lsbar').classList.contains('open')"))
-    pg.evaluate("document.getElementById('lsbar').classList.remove('open')"); time.sleep(0.2)
+    ok('SETTINGS no longer has Levy St. promo link rows', pg.evaluate("G.qol.OPTS.filter(o=>o.link).length") == 0)
     ok('fold: panel on, TEAM tab', pg.evaluate("G.sidePanel.state.on&&G.sidePanel.state.tab==='TEAM'"))
     # 1) exploring: tap CHARMELEON -> party screen with it selected and its submenu open
     tap(pg, 1); time.sleep(0.4)

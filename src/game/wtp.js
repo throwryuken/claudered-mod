@@ -187,7 +187,7 @@
       F.drawOutlined(s, ask, 240 - F.measure(ask) / 2, 132, hex('#ffffff'), hex('#0a1a60'));
       s.rect(0, 164, 320, 16, hex('#0a1440'));
       F.drawSmall(s, 'POKEMON - CLAUDE RED', 6, 170, hex('#9ab8f0'));
-      const url = (G.siteBase().replace(/^https?:\/\//, '').replace(/\/(index\.html)?$/, '') || 'levystreet.com');
+      const url = (G.siteBase().replace(/^https?:\/\//, '').replace(/\/(index\.html)?$/, '') || 'throwryuken');
       F.draw(s, url.slice(0, 34), 314 - F.measure(url.slice(0, 34)), 166, hex('#ffe070'));
       return s;
     }
