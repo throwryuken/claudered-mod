@@ -2,6 +2,10 @@
 
 Dates are America/Denver.
 
+## 1.2.0 — 2026-12-03
+
+Game 681915c. Removed the "Keep your save safe" account popup (it used to open after a manual START-menu SAVE), the signup/login UI, cloud-save/account calls, the Levy St. newsletter and hit-counter pings, SETTINGS promo links, and gameplay analytics. Local saves (localStorage) are unchanged. Fan-project credit line kept. versionCode 6. Still debug-signed with the same Android debug key as v1.0.0–v1.1.3.
+
 ## 1.1.3 — 2026-11-30
 
 Game 75afbdd. A regular phone (and the Fold cover screen) now always plays landscape: the PHONE layout locks `sensorLandscape` (either way round). FOLD/TABLET on the inner screen stays upright (portrait lock). New SCREEN LAYOUT option LANDSCAPE (also `?layout=landscape`) puts the inner screen / tablets in the landscape layout and locks sideways; the setting persists. versionCode 5.
