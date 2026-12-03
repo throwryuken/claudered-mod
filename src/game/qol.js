@@ -33,7 +33,7 @@
     { key: 'noEncounters', label: 'WILD ENCOUNTERS', vals: [false, true], labels: ['ON', 'OFF'], def: false, desc: 'Turn off wild POKéMON in grass, caves and water. (Fishing and the SAFARI ZONE still work.)' },
     { key: 'follower', label: 'WALKING PARTNER', vals: [true, false], labels: ['ON', 'OFF'], def: true, loose: true, desc: 'Your lead POKéMON walks behind you.' },
     { key: 'dayNight', label: 'DAY/NIGHT', vals: [true, false], labels: ['ON', 'OFF'], def: true, loose: true, desc: 'The sky follows your clock.' },
-    { key: 'nightMons', label: 'NIGHT POKéMON', vals: [true, false], labels: ['ON', 'OFF'], def: true, loose: true, desc: 'With DAY/NIGHT on, some routes have night-only POKéMON from 8pm to 5am. OFF: the original encounters.' },
+    { key: 'nightMons', label: 'NIGHT POKéMON', vals: [true, false], labels: ['ON', 'OFF'], def: true, loose: true, desc: 'With DAY/NIGHT on, some routes have night-only POKéMON from 7pm to 6am. OFF: the original encounters.' },
     { cat: 'TEXT & SOUND' },
     { key: 'textSpeed', label: 'TEXT SPEED', vals: [1, 2, 3], labels: ['SLOW', 'MID', 'FAST'], def: 3, desc: 'How fast text types out.' },
     { key: 'holdSkip', label: 'HOLD A TO SKIP', ...ON_OFF, def: true, desc: 'Hold A to race through text. Questions still wait for a press.' },

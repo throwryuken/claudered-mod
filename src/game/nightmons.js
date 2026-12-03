@@ -1,5 +1,5 @@
 // v1.3.0 night-only POKéMON. With DAY/NIGHT and NIGHT POKéMON on, two grass slots (7th and 8th, 13/256 each, about
-// 10% of grass encounters) on these routes hold a nocturnal Gen 1 POKéMON between 20:00 and 05:00 on the device clock
+// 10% of grass encounters) on these routes hold a nocturnal Gen 1 POKéMON from 19:00 to 06:00 on the device clock
 // (G.timeOfDay().night >= 0.5, src/art/ambient.js). With either setting off, or by day, every table is exactly as before.
 // No random numbers are drawn here, so the encounter rolls themselves are unchanged.
 (function (G) {

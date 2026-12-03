@@ -232,5 +232,24 @@ function inflateRaw(src) {
     return orig(sp, view, size);
   };
   G.CUSTOM_SPRITES = true;
-  G.customSpriteFor = (sp, view) => !!table()[sp + ':' + view]; // src/game/shiny.js recolours these by hue
+  G.customSpriteFor = (sp, view) => !!table()[sp + ':' + view];
+  // v1.3.0 shiny: the same 4bpp pixels drawn through a recoloured 16-colour palette (src/game/shiny.js), so a shiny is a
+  // true palette swap of the FireRed-style sprite. palFn(pal, counts) returns the new palette; index 0 stays transparent.
+  G.customSpritePal = function (sp, view) {
+    const rec = table()[sp + ':' + view]; if (!rec) return null;
+    const counts = new Uint32Array(rec.pal.length), pk = rec.packed;
+    for (let i = 0; i < 2048; i++) { counts[pk[i] >> 4]++; counts[pk[i] & 0x0F]++; }
+    return { pal: rec.pal, counts };
+  };
+  const shinyMasters = {};
+  G.customSpriteRecolor = function (sp, view, size, pal) {
+    const key = sp + ':' + view, rec = table()[key]; if (!rec) return null;
+    let m = shinyMasters[key];
+    if (!m) {
+      m = shinyMasters[key] = new Surface(SIZE, SIZE);
+      const d = m.data, pk = rec.packed; let pi = 0;
+      for (let i = 0; i < 2048; i++) { const b = pk[i]; d[pi++] = b >> 4 ? pal[b >> 4] : 0; d[pi++] = b & 0x0F ? pal[b & 0x0F] : 0; }
+    }
+    return scaledTo(m, size || SIZE);
+  };
 })(window.G);

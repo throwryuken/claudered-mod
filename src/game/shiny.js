@@ -1,7 +1,8 @@
-// v1.3.0 shiny hunting: 1/4096 wild shinies, a shiny counter, a sparkle when one is sent out, and FireRed-style
-// shiny palettes for all 151 POKéMON (a per-species palette swap of the battle sprite's named colours; the two image
-// sprites from src/art/customsprites.js get the same swap as a hue remap). The flag lives on the POKéMON (m.shiny)
-// and in the save. G.forceShiny (tests) or opts.shiny forces one; opts.noShiny never rolls.
+// v1.3.0 shiny hunting: 1/4096 wild shinies, a shiny counter, a sparkle when one is sent out, and shiny palettes for
+// all 151 POKéMON. The battle sprites are FireRed-style 16-colour images (src/art/customsprites.js): a shiny redraws the
+// same pixels through a recoloured copy of that palette (a true palette swap, shape untouched), steered by the per-species
+// shiny colours below. The flag lives on the POKéMON (m.shiny) and in the save. G.forceShiny (tests) or opts.shiny forces
+// one; opts.noShiny / ghost / link battles never roll.
 (function (G) {
   'use strict';
   const ODDS = 4096;
@@ -208,32 +209,76 @@
     return ((a << 24) | (q(b) << 16) | (q(g) << 8) | q(r)) >>> 0;
   }
   const hueDist = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
-  // image sprites: move pixels near a changed palette colour's hue to the shiny colour's hue/saturation/lightness
-  function remap(src, sp) {
-    const def = G.MONDEFS[sp], over = SHINY[sp]; if (!def || !over) return src;
-    const pairs = Object.keys(over).filter(k => def.pal && def.pal[k]).map(k => [hsl(G.gfx.hex(def.pal[k])), hsl(G.gfx.hex(over[k]))]).filter(([a]) => a[1] > 0.12);
-    const out = new G.gfx.Surface(src.w, src.h);
-    for (let i = 0; i < src.data.length; i++) {
-      const c = src.data[i], a = c >>> 24; out.data[i] = c; if (!a) continue;
-      const p = hsl(c); if (p[1] < 0.12 || p[2] < 0.08 || p[2] > 0.95) continue;
-      let best = null, bd = 32;
-      for (const pr of pairs) { const d = hueDist(p[0], pr[0][0]); if (d < bd) { bd = d; best = pr; } }
-      if (!best) continue;
-      const [from, to] = best;
-      out.data[i] = fromHsl((to[0] + (p[0] - from[0]) + 360) % 360, Math.min(1, p[1] * (to[1] / Math.max(0.05, from[1]))), Math.max(0, Math.min(1, p[2] + (to[2] - from[2]))), a);
-    }
-    return out;
+  // FireRed-style image sprites (src/art/customsprites.js) carry their own 16-colour palette. A shiny recolours that
+  // palette, never the pixels: each colour near one of the species' changed palette colours (procedural def -> SHINY
+  // table) moves to the shiny colour, keeping its shading (hue offset, saturation ratio, lightness offset). If that
+  // touches too little of the sprite (art drawn in other shades than the def), the sprite's main colour group is used.
+  const OUTLINE_L = 0.13;
+  function shiftTo(c, from, to) {
+    const p = hsl(c), a = c >>> 24;
+    const h = from[1] < 0.12 ? to[0] : (to[0] + (p[0] - from[0]) + 360) % 360;
+    const s = from[1] < 0.12 ? Math.min(1, to[1] * (0.6 + 0.4 * Math.min(1, p[2] / Math.max(0.05, from[2])))) : Math.min(1, p[1] * (to[1] / Math.max(0.05, from[1])));
+    const l = Math.max(0.04, Math.min(0.97, p[2] + (to[2] - from[2]) * (p[2] < from[2] ? p[2] / Math.max(0.05, from[2]) : 1)));
+    return fromHsl(h, s, l, a);
   }
+  const usable = p => p[2] >= OUTLINE_L && !(p[2] > 0.93 && p[1] < 0.2);
+  function shinyPalette(sp, pal, counts, mainHint) {
+    const def = G.MONDEFS[sp], over = SHINY[sp];
+    const out = Uint32Array.from(pal);
+    const keys = Object.keys(over);
+    const pairs = keys.filter(k => def && def.pal && def.pal[k]).map(k => [hsl(G.gfx.hex(def.pal[k])), hsl(G.gfx.hex(over[k]))]);
+    let moved = 0, total = 0;
+    for (let i = 1; i < pal.length; i++) {
+      const p = hsl(pal[i]); if (!usable(p)) continue; total += counts[i];
+      let best = null, bs = 1e9;
+      for (const pr of pairs) {
+        const f = pr[0]; let s = 1e9;
+        if (f[1] >= 0.12) { if (p[1] >= 0.12) { const hd = hueDist(p[0], f[0]); if (hd < 40) s = hd + Math.abs(p[2] - f[2]) * 40; } }
+        else if (p[1] < 0.2 && Math.abs(p[2] - f[2]) < 0.3) s = Math.abs(p[2] - f[2]) * 100;
+        if (s < bs) { bs = s; best = pr; }
+      }
+      if (best) { out[i] = shiftTo(pal[i], best[0], best[1]); moved += counts[i]; }
+    }
+    if (total && moved / total >= 0.25) return out;
+    // fallback: recolour the sprite's dominant colour group with the species' main shiny colour
+    const main = mainHint || (() => { let bi = -1, bc = -1; for (let i = 1; i < pal.length; i++) { const p = hsl(pal[i]); if (usable(p) && counts[i] > bc) { bc = counts[i]; bi = i; } } return bi > 0 ? hsl(pal[bi]) : null; })();
+    if (!main || !keys.length) return out;
+    const to = hsl(G.gfx.hex(over[keys[0]]));
+    const r = Uint32Array.from(pal);
+    for (let i = 1; i < pal.length; i++) {
+      const p = hsl(pal[i]); if (!usable(p)) continue;
+      const inGroup = main[1] >= 0.12 ? (p[1] >= 0.12 && hueDist(p[0], main[0]) < 35) : (p[1] < 0.2);
+      if (inGroup) r[i] = shiftTo(pal[i], main, to);
+    }
+    return r;
+  }
+  const mainCache = {};
+  function mainColour(sp) { // the front sprite's dominant colour, used for the back too so both sides match
+    if (mainCache[sp] !== undefined) return mainCache[sp];
+    const pc = G.customSpritePal && G.customSpritePal(sp, 'front'); let m = null;
+    if (pc) { let bi = -1, bc = -1; for (let i = 1; i < pc.pal.length; i++) { const p = hsl(pc.pal[i]); if (usable(p) && pc.counts[i] > bc) { bc = pc.counts[i]; bi = i; } } if (bi > 0) m = hsl(pc.pal[bi]); }
+    return (mainCache[sp] = m);
+  }
+  const palCache = {};
+  G.shinyPaletteFor = function (sp, view) {
+    const k = sp + ':' + view; if (palCache[k]) return palCache[k];
+    const pc = G.customSpritePal(sp, view); if (!pc) return null;
+    const frac = np => { let a = 0, c = 0; for (let i = 1; i < np.length; i++) { a += pc.counts[i]; if (np[i] !== pc.pal[i]) c += pc.counts[i]; } return a ? c / a : 0; };
+    let np = shinyPalette(sp, pc.pal, pc.counts, mainColour(sp));
+    if (frac(np) < 0.15) { const own = shinyPalette(sp, pc.pal, pc.counts, null); if (frac(own) > frac(np)) np = own; } // the back may be drawn in other shades
+    return (palCache[k] = np);
+  };
   G.pokeSprite = function (sp, view, size, isShiny) {
     if (!isShiny || !SHINY[sp]) return prev(sp, view, size);
     size = size || 64;
     const key = sp + ':' + view + ':' + size;
     if (cache[key]) return cache[key];
     let s;
-    const custom = G.CUSTOM_SPRITES && G.customSpriteFor && G.customSpriteFor(sp, view);
+    const custom = G.CUSTOM_SPRITES && G.customSpriteFor && G.customSpriteFor(sp, view) && !(G.glitchSprite && G.glitchSprite(sp, view, size));
     const def = G.MONDEFS[sp];
-    if (custom || !def || !G.renderMonDef) s = remap(prev(sp, view, size), sp);
-    else s = G.renderMonDef(Object.assign({}, def, { pal: Object.assign({}, def.pal, SHINY[sp]) }), size, view);
+    if (custom) s = G.customSpriteRecolor(sp, view, size, G.shinyPaletteFor(sp, view));
+    else if (def && G.renderMonDef) s = G.renderMonDef(Object.assign({}, def, { pal: Object.assign({}, def.pal, SHINY[sp]) }), size, view);
+    else s = prev(sp, view, size);
     return (cache[key] = s);
   };
   G.monSprite = (m, view, size) => G.pokeSprite(m.species, view || 'front', size, !!(m && m.shiny));
