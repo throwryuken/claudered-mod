@@ -7,6 +7,22 @@
 
   // ---------------- save / load ----------------
   const SAVE_KEY = 'pkmn_pixel_red_save';
+  // v1.3.0 adds a save version. Saves from v1.0-v1.2.1 have none (= version 1) and are migrated in place on load:
+  // new fields are filled in, nothing is dropped, and the stored save is only rewritten by the next SAVE.
+  G.SAVE_VERSION = 2;
+  G.migrateSave = function (d) {
+    const v = Number.isFinite(+d.saveVersion) && +d.saveVersion > 0 ? +d.saveVersion : 1;
+    d.dex = d.dex && typeof d.dex === 'object' ? d.dex : { seen: {}, caught: {} };
+    d.dex.seen = d.dex.seen || {}; d.dex.caught = d.dex.caught || {};
+    if (v < 2) {
+      d.dex.shiny = d.dex.shiny || {};
+      d.shinyLog = d.shinyLog || { encounters: 0, found: 0, caught: 0 };
+      d.rematch = d.rematch || { streak: 0, best: 0, wins: {} };
+      d.migratedFrom = v;
+    }
+    d.saveVersion = G.SAVE_VERSION;
+    return d;
+  };
   // the PC's boxes as a list with no gaps: CHANGE BOX used to jump straight to, say, BOX 5, leaving empty slots that
   // crashed every new POKéMON registration and saved as nulls the game couldn't load back (repaired here on load too)
   G.fixBoxes = function (S) {
@@ -19,13 +35,14 @@
   G.currentBox = () => G.fixBoxes(G.state).boxes[G.state.box];
   G.saveGame = function () {
     const S = G.fixBoxes(G.state);
-    const data = Object.assign({}, S, { party: S.party.map(m => m.toJSON()), boxes: S.boxes.map(b => b.map(m => m.toJSON())), savedAt: Date.now() });
+    const data = Object.assign({}, S, { party: S.party.map(m => m.toJSON()), boxes: S.boxes.map(b => b.map(m => m.toJSON())), savedAt: Date.now(), saveVersion: G.SAVE_VERSION });
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); return true; } catch (e) { return false; }
   };
   G.loadSave = function () {
     try {
       const raw = localStorage.getItem(SAVE_KEY); if (!raw) return null;
       const d = JSON.parse(raw);
+      try { G.migrateSave(d); } catch (e) { /* keep the save as it is; the new features fill themselves in lazily */ }
       d.party = (d.party || []).filter(Boolean).map(G.Mon.from); d.boxes = (d.boxes || [[]]).map(b => (b || []).filter(Boolean).map(G.Mon.from));
       return G.fixBoxes(Object.assign(G.newState(), d));
     } catch (e) { return null; }
@@ -189,14 +206,18 @@
         if (n - 1 === sel) s.rect(9, y - 3, 170, 18, hex('#f8e0c0'));
         F.drawSmall(s, String(n).padStart(3, '0'), 24, y + 3, INK);
         if (caught) G.drawBall(s, 46, y + 5, 'POKE_BALL', 0);
+        if (G.shiny && G.shiny.has(sp) && G.shinyStar) G.shinyStar(s, 164, y + 2);
         G.ui.text(s, seen ? D.species[sp].name : '----------', 56, y);
       }
       const sp = D.dexOrder[sel + 1];
       G.ui.frame(s, 188, 4, 128, 110);
-      if (S.dex.seen[sp]) s.blit(G.pokeSprite(sp, 'front'), 220, 20 + Math.round(Math.sin(this.t / 20))); else G.ui.text(s, '?', 250, 50);
+      const shinyOwn = !!(G.shiny && G.shiny.has(sp));
+      if (S.dex.seen[sp]) s.blit(G.pokeSprite(sp, 'front', undefined, shinyOwn && Math.floor(this.t / 90) % 2 === 1), 220, 20 + Math.round(Math.sin(this.t / 20))); else G.ui.text(s, '?', 250, 50);
+      if (shinyOwn && G.shinyStar) G.shinyStar(s, 302, 10);
       G.ui.frame(s, 188, 116, 128, 60);
-      G.ui.text(s, 'SEEN  ' + Object.keys(S.dex.seen).length, 200, 126);
-      G.ui.text(s, 'OWN   ' + Object.keys(S.dex.caught).length, 200, 144);
+      G.ui.text(s, 'SEEN  ' + Object.keys(S.dex.seen).length, 200, 122);
+      G.ui.text(s, 'OWN   ' + Object.keys(S.dex.caught).length, 200, 136);
+      if (G.shiny) { const L = G.shiny.log(); F.drawSmall(s, 'SHINY ' + G.shiny.oddsText() + '  FOUND ' + L.found, 196, 153, INK); F.drawSmall(s, 'WILD SEEN ' + L.encounters + '  CAUGHT ' + L.caught, 196, 163, INK); }
     } };
     G.engine.push(scene);
     while (!scene.done) {
@@ -210,7 +231,9 @@
     const scene = { opaque: true, t: 0, done: false, update(f) { this.t++; if (f && this.t > 10 && (G.input.pressed.a || G.input.pressed.b)) this.done = true; }, draw(s) {
       G.menuBg(s, '#e8e0c8', '#dcd2b8', this.t);
       G.ui.frame(s, 4, 4, 312, 100, 'red');
-      s.blit(G.pokeSprite(sp, 'front'), 16, 22);
+      const sh = !!(G.shiny && G.shiny.has(sp)) && Math.floor(this.t / 90) % 2 === 1;
+      s.blit(G.pokeSprite(sp, 'front', undefined, sh), 16, 22);
+      if (sh && G.shinyStar) { G.shinyStar(s, 12, 14); F.drawSmall(s, 'SHINY', 22, 16, INK); }
       G.ui.text(s, 'No.' + String(d.dex).padStart(3, '0') + '  ' + d.name, 100, 16);
       G.ui.text(s, (d.cat || '???') + ' POKéMON', 100, 34);
       if (caught) {
