@@ -30,7 +30,7 @@
     return pointer.inside;
   }
 
-  // typing in the page's own fields (the email signup) must not walk the player or get swallowed
+  // typing in the page's own fields must not walk the player or get swallowed
   const typing = e => { const t = e.target; return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable); };
   const onChrome = e => !!(e.target && e.target.closest && e.target.closest('[data-chrome]'));
   // naming screens: printable keys type into a queue instead of acting as buttons (W is a W, not "up")
