@@ -89,7 +89,9 @@
     get fainted() { return this.hp <= 0; }
     canLearnTM(move) { return this.sp.tmhm.includes(move); }
     toJSON() {
-      return { species: this.species, level: this.level, nick: this.nick, dv: this.dv, sexp: this.sexp, exp: this.exp, hp: this.hp, status: this.status, sleep: this.sleep, moves: this.moves, ot: this.ot, otId: this.otId };
+      const o = { species: this.species, level: this.level, nick: this.nick, dv: this.dv, sexp: this.sexp, exp: this.exp, hp: this.hp, status: this.status, sleep: this.sleep, moves: this.moves, ot: this.ot, otId: this.otId };
+      if (this.shiny) o.shiny = true; // v1.3.0 (src/game/shiny.js); absent on every older POKéMON
+      return o;
     }
     static from(o) {
       const m = Object.create(Mon.prototype);

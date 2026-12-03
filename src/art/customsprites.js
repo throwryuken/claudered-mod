@@ -232,4 +232,5 @@ function inflateRaw(src) {
     return orig(sp, view, size);
   };
   G.CUSTOM_SPRITES = true;
+  G.customSpriteFor = (sp, view) => !!table()[sp + ':' + view]; // src/game/shiny.js recolours these by hue
 })(window.G);

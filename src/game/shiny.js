@@ -1,0 +1,245 @@
+// v1.3.0 shiny hunting: 1/4096 wild shinies, a shiny counter, a sparkle when one is sent out, and FireRed-style
+// shiny palettes for all 151 POKéMON (a per-species palette swap of the battle sprite's named colours; the two image
+// sprites from src/art/customsprites.js get the same swap as a hue remap). The flag lives on the POKéMON (m.shiny)
+// and in the save. G.forceShiny (tests) or opts.shiny forces one; opts.noShiny never rolls.
+(function (G) {
+  'use strict';
+  const ODDS = 4096;
+  // canonical shiny colours where known (Gen 2/3 shinies), else a recolour in the same spirit; only the keys that change
+  const SHINY = {
+    BULBASAUR: { skin: '#a8d870', spot: '#6a9a3a', bulb: '#9ab838', bulbD: '#6a8a28', ear: '#a8d870' },
+    IVYSAUR: { skin: '#98c878', spot: '#5a8a48', bud: '#f8a858', budD: '#c87838' },
+    VENUSAUR: { skin: '#90c070', spot: '#507838', petal: '#f4a040', petalD: '#c87028', petalS: '#fbe6c8' },
+    CHARMANDER: { skin: '#f8c840', belly: '#f8e8b0' },
+    CHARMELEON: { skin: '#e8b838', belly: '#f8e8b8' },
+    CHARIZARD: { skin: '#3a3a48', belly: '#e8d090', memb: '#d03838' },
+    SQUIRTLE: { skin: '#88c8f8', shell: '#e09050' },
+    WARTORTLE: { skin: '#a8a8e8', shell: '#c88848' },
+    BLASTOISE: { skin: '#9890d8', shell: '#a87040' },
+    CATERPIE: { body: '#f0d048' },
+    METAPOD: { shell: '#e0a050', line: '#b07028', face: '#f0c070' },
+    BUTTERFREE: { body: '#8a5070', wing: '#f8c0d8' },
+    WEEDLE: { body: '#d8d040' },
+    KAKUNA: { shell: '#98c040', line: '#688a28', slit: '#80a830' },
+    BEEDRILL: { body: '#90c040' },
+    PIDGEY: { body: '#c89850', wing: '#a87838' },
+    PIDGEOTTO: { body: '#c8a058', wing: '#a88040', crest: '#f8a838' },
+    PIDGEOT: { body: '#d0a860', wing: '#b08848', wingL: '#d8b070', crest: '#f8c838', crestY: '#f8e068' },
+    RATTATA: { fur: '#c8d868', earIn: '#e8d8a0' },
+    RATICATE: { fur: '#d0603c', earIn: '#f0a888' },
+    SPEAROW: { body: '#a89a48', wing: '#c89838' },
+    FEAROW: { body: '#a89850', wing: '#909040', wingL: '#b8b058' },
+    EKANS: { body: '#c8d070', band: '#f0a050' },
+    ARBOK: { body: '#d8c060', belly: '#f0e8b8' },
+    PIKACHU: { fur: '#f8b830' },
+    RAICHU: { fur: '#f8c060', belly: '#fff0c0' },
+    SANDSHREW: { body: '#a8b858', brick: '#788a30' },
+    SANDSLASH: { body: '#d88848', spine: '#985028', spineL: '#b86838' },
+    NIDORAN_F: { body: '#d0a8e0', spot: '#a070c0' },
+    NIDORINA: { body: '#e0a8c8', spot: '#b06898' },
+    NIDOQUEEN: { body: '#6aa878', dark: '#4a7c58' },
+    NIDORAN_M: { body: '#80a8e8', spot: '#4a6cb8' },
+    NIDORINO: { body: '#80a0e0', spot: '#4a64b0' },
+    NIDOKING: { body: '#5c88d0', inner: '#3c5ca0' },
+    CLEFAIRY: { body: '#f8c4b8', curl: '#e8a090' },
+    CLEFABLE: { body: '#f8c4b8', curl: '#f0b0a0' },
+    VULPIX: { body: '#e8c858', tail: '#f0d068', curl: '#f8e080' },
+    NINETALES: { body: '#e0e0f0', tip: '#8aa0d8', mane: '#f4f4fc', inner: '#a8b0d0', paw: '#c8d0e0' },
+    JIGGLYPUFF: { body: '#f8d0e0', curl: '#f0b0cc' },
+    WIGGLYTUFF: { body: '#f8d0d8', tuft: '#f8e0c0' },
+    ZUBAT: { body: '#78c860', mem: '#f0a0c8', inner: '#d880a8' },
+    GOLBAT: { body: '#78c860', mem: '#f0a0c8', inner: '#d880a8' },
+    ODDISH: { body: '#5ab0a8', leaf: '#a8d060' },
+    GLOOM: { body: '#5ab0a8', petal: '#f08858', dot: '#f8d0a0' },
+    VILEPLUME: { body: '#5aa0b0', petal: '#f0a058' },
+    PARAS: { body: '#f0b048', cap: '#e88830' },
+    PARASECT: { body: '#f0c068', cap: '#f0b040' },
+    VENONAT: { body: '#6a70c0', fur: '#5a60b0' },
+    VENOMOTH: { body: '#7a88c8', wing: '#a8d0f0', vein: '#88b0e0' },
+    DIGLETT: { body: '#d8b088', nose: '#8a90e8' },
+    DUGTRIO: { body: '#d8b088', nose: '#8a90e8' },
+    MEOWTH: { body: '#f8d8b8', brown: '#b07850' },
+    PERSIAN: { body: '#f0d0c8', paw: '#e8c0b0' },
+    PSYDUCK: { body: '#88c0f0' },
+    GOLDUCK: { body: '#80c8f0' },
+    MANKEY: { body: '#d8d8a8' },
+    PRIMEAPE: { body: '#d8d8a8' },
+    GROWLITHE: { body: '#f8c848' },
+    ARCANINE: { body: '#e8c068' },
+    POLIWAG: { body: '#68b8d0', foot: '#58a0b8' },
+    POLIWHIRL: { skin: '#68b0a0' },
+    POLIWRATH: { skin: '#5a9a78' },
+    ABRA: { fur: '#c8c860' },
+    KADABRA: { fur: '#d8a050' },
+    ALAKAZAM: { fur: '#d0a048' },
+    MACHOP: { skin: '#b8b890' },
+    MACHOKE: { skin: '#b8c098', skinD: '#909870' },
+    MACHAMP: { skin: '#a8b890' },
+    BELLSPROUT: { head: '#f8e8a0', stem: '#a8c860' },
+    WEEPINBELL: { body: '#d8d870' },
+    VICTREEBEL: { body: '#e8c058' },
+    TENTACOOL: { body: '#6a68c0', orb: '#40a8e8' },
+    TENTACRUEL: { body: '#6a64b8', orb: '#40a8e8' },
+    GEODUDE: { rock: '#c8b078', crack: '#987848' },
+    GRAVELER: { rock: '#c8a878', crack: '#987848' },
+    GOLEM: { shell: '#8a9a70', skin: '#d8a070' },
+    PONYTA: { f1: '#d8e0f8', f2: '#8aa8e8', f3: '#5a78d8' },
+    RAPIDASH: { f1: '#d8e0f8', f2: '#8aa8e8', f3: '#5a78d8' },
+    SLOWPOKE: { skin: '#e8a0d0' },
+    SLOWBRO: { skin: '#e8a0d0', shell: '#a8b8d0' },
+    MAGNEMITE: { steel: '#c8b888', screw: '#a89870' },
+    MAGNETON: { steel: '#c8b888', screw: '#a89870' },
+    FARFETCHD: { body: '#c8a088', wing: '#a07860' },
+    DODUO: { body: '#a8b048' },
+    DODRIO: { body: '#a8b048', neck: '#5a5a30' },
+    SEEL: { fur: '#f4ecd8', fin: '#e8dcc0' },
+    DEWGONG: { fur: '#f4ecd8', fin: '#e8dcc0' },
+    GRIMER: { goo: '#70b860' },
+    MUK: { goo: '#68b058' },
+    SHELLDER: { shell: '#e08a48', ridge: '#b06030' },
+    CLOYSTER: { shell: '#7a88c8', ridge: '#5866a0' },
+    GASTLY: { gasD: '#6a80c0', gas: '#8aa0e0', gasL: '#c0d0f4' },
+    HAUNTER: { body: '#9a78c8' },
+    GENGAR: { body: '#8c74c0' },
+    ONIX: { rock: '#d8c070', crest: '#c0a858', crack: '#a08840' },
+    DROWZEE: { fur: '#f0b8b0' },
+    HYPNO: { fur: '#f0b0c0' },
+    KRABBY: { shell: '#d8a040' },
+    KINGLER: { shell: '#80a848', knob: '#5a8030' },
+    VOLTORB: { red: '#5878d8' },
+    ELECTRODE: { red: '#5878d8' },
+    EXEGGCUTE: { egg: '#f8e0a8' },
+    EXEGGUTOR: { leaf: '#d8c040', leafD: '#a89030' },
+    CUBONE: { skin: '#b0b070' },
+    MAROWAK: { skin: '#a8a868' },
+    HITMONLEE: { body: '#a8a868' },
+    HITMONCHAN: { tunic: '#d88850' },
+    LICKITUNG: { skin: '#e8d088' },
+    KOFFING: { ball: '#7898c8' },
+    WEEZING: { ball: '#7898c8' },
+    RHYHORN: { rock: '#d0a8a8', rockD: '#a07878' },
+    RHYDON: { rock: '#c8b0a0', rockD: '#988070' },
+    CHANSEY: { skin: '#e8d8a0', pouch: '#f0e0b0' },
+    TANGELA: { vine: '#5a9a60', vineL: '#80c088', vineD: '#3a6a40' },
+    KANGASKHAN: { fur: '#a8a070', baby: '#b8b080' },
+    HORSEA: { skin: '#a8a0e0' },
+    SEADRA: { skin: '#a0a0d8' },
+    GOLDEEN: { orange: '#f0b040' },
+    SEAKING: { body: '#f0b048' },
+    STARYU: { star: '#9aa8d0' },
+    STARMIE: { star: '#6a90d0', starB: '#4a70b0' },
+    MR_MIME: { hair: '#58b870', shoe: '#58b870' },
+    SCYTHER: { body: '#c8c048' },
+    JYNX: { dress: '#d860a8', dressD: '#a84080' },
+    ELECTABUZZ: { fur: '#f8a838' },
+    MAGMAR: { body: '#f8a0a0', fire: '#e86880' },
+    PINSIR: { body: '#a090c0', dark: '#706090' },
+    TAUROS: { body: '#b8a870' },
+    MAGIKARP: { body: '#f0c040' },
+    GYARADOS: { body: '#d84040', bodyD: '#a82830', belly: '#f0e0c0' },
+    LAPRAS: { body: '#a878d0' },
+    DITTO: { body: '#90b8e8' },
+    EEVEE: { fur: '#d8d0c0', cream: '#f8f8f0', tip: '#9a9080' },
+    VAPOREON: { body: '#b088d8', dark: '#7050a8' },
+    JOLTEON: { fur: '#c8e060', furD: '#a0b840' },
+    FLAREON: { fur: '#d8b060' },
+    PORYGON: { pink: '#a080d0', pinkL: '#c0a8e8', blue: '#e070a8', blueL: '#f0a0c8' },
+    OMANYTE: { body: '#c098e0' },
+    OMASTAR: { body: '#c098e0' },
+    KABUTO: { shell: '#98a040', shellL: '#b8c060' },
+    KABUTOPS: { body: '#909838', dark: '#606a28' },
+    AERODACTYL: { body: '#c0a8d8', wing: '#a080b8' },
+    SNORLAX: { body: '#4a5a8c' },
+    ARTICUNO: { body: '#a8e0f8', dark: '#6aa8d8' },
+    ZAPDOS: { body: '#f8b838' },
+    MOLTRES: { body: '#f8b0a0', fire: '#f8a0d0' },
+    DRATINI: { body: '#e8a0c8' },
+    DRAGONAIR: { body: '#c890d8' },
+    DRAGONITE: { body: '#a8c060' },
+    MEWTWO: { body: '#c8e0b8', purple: '#78b868' },
+    MEW: { body: '#a8d0f0' },
+  };
+  G.SHINY_PAL = SHINY;
+
+  // ---- state: counters live in the save (src/game/menus.js migrates old saves) ----
+  function log() {
+    const S = G.state; if (!S) return { encounters: 0, found: 0, caught: 0 };
+    S.shinyLog = S.shinyLog || { encounters: 0, found: 0, caught: 0 };
+    S.dex = S.dex || { seen: {}, caught: {} }; S.dex.shiny = S.dex.shiny || {};
+    return S.shinyLog;
+  }
+  const shiny = {
+    ODDS,
+    log,
+    // one wild POKéMON appearing: count it, roll 1/ODDS
+    roll(m, opts) {
+      opts = opts || {};
+      if (opts.noShiny || opts.ghost || opts.pvp) return false;
+      const L = log(); L.encounters++;
+      let hit = false;
+      if (opts.shiny !== undefined) hit = !!opts.shiny;
+      else if (G.forceShiny !== undefined) hit = !!G.forceShiny;
+      else hit = Math.floor(Math.random() * ODDS) === 0;
+      if (hit) { m.shiny = true; L.found++; }
+      return hit;
+    },
+    caught(m) { if (!m || !m.shiny) return; const L = log(); L.caught++; G.state.dex.shiny[m.species] = true; },
+    has: sp => !!(G.state && G.state.dex && G.state.dex.shiny && G.state.dex.shiny[sp]),
+    oddsText: () => '1/' + ODDS,
+  };
+  G.shiny = shiny;
+
+  // ---- sprites: G.pokeSprite(sp, view, size, shiny) ----
+  const prev = G.pokeSprite, cache = {};
+  function hsl(c) { // c: 0xAABBGGRR
+    const r = (c & 255) / 255, g = ((c >>> 8) & 255) / 255, b = ((c >>> 16) & 255) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    let h = 0, s = 0;
+    if (d > 1e-6) {
+      s = d / (1 - Math.abs(2 * l - 1));
+      h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360;
+    }
+    return [h, s, l];
+  }
+  function fromHsl(h, s, l, a) {
+    const C = (1 - Math.abs(2 * l - 1)) * s, X = C * (1 - Math.abs((h / 60) % 2 - 1)), m = l - C / 2;
+    let [r, g, b] = h < 60 ? [C, X, 0] : h < 120 ? [X, C, 0] : h < 180 ? [0, C, X] : h < 240 ? [0, X, C] : h < 300 ? [X, 0, C] : [C, 0, X];
+    const q = v => Math.max(0, Math.min(255, Math.round((v + m) * 255)));
+    return ((a << 24) | (q(b) << 16) | (q(g) << 8) | q(r)) >>> 0;
+  }
+  const hueDist = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
+  // image sprites: move pixels near a changed palette colour's hue to the shiny colour's hue/saturation/lightness
+  function remap(src, sp) {
+    const def = G.MONDEFS[sp], over = SHINY[sp]; if (!def || !over) return src;
+    const pairs = Object.keys(over).filter(k => def.pal && def.pal[k]).map(k => [hsl(G.gfx.hex(def.pal[k])), hsl(G.gfx.hex(over[k]))]).filter(([a]) => a[1] > 0.12);
+    const out = new G.gfx.Surface(src.w, src.h);
+    for (let i = 0; i < src.data.length; i++) {
+      const c = src.data[i], a = c >>> 24; out.data[i] = c; if (!a) continue;
+      const p = hsl(c); if (p[1] < 0.12 || p[2] < 0.08 || p[2] > 0.95) continue;
+      let best = null, bd = 32;
+      for (const pr of pairs) { const d = hueDist(p[0], pr[0][0]); if (d < bd) { bd = d; best = pr; } }
+      if (!best) continue;
+      const [from, to] = best;
+      out.data[i] = fromHsl((to[0] + (p[0] - from[0]) + 360) % 360, Math.min(1, p[1] * (to[1] / Math.max(0.05, from[1]))), Math.max(0, Math.min(1, p[2] + (to[2] - from[2]))), a);
+    }
+    return out;
+  }
+  G.pokeSprite = function (sp, view, size, isShiny) {
+    if (!isShiny || !SHINY[sp]) return prev(sp, view, size);
+    size = size || 64;
+    const key = sp + ':' + view + ':' + size;
+    if (cache[key]) return cache[key];
+    let s;
+    const custom = G.CUSTOM_SPRITES && G.customSpriteFor && G.customSpriteFor(sp, view);
+    const def = G.MONDEFS[sp];
+    if (custom || !def || !G.renderMonDef) s = remap(prev(sp, view, size), sp);
+    else s = G.renderMonDef(Object.assign({}, def, { pal: Object.assign({}, def.pal, SHINY[sp]) }), size, view);
+    return (cache[key] = s);
+  };
+  G.monSprite = (m, view, size) => G.pokeSprite(m.species, view || 'front', size, !!(m && m.shiny));
+  G.shinyStar = function (s, x, y, col) { // a 7x7 four-point star
+    const c = col || G.gfx.hex('#f8d030');
+    for (let i = -3; i <= 3; i++) { s.pset(x + 3 + i, y + 3, c); s.pset(x + 3, y + 3 + i, c); }
+    s.pset(x + 2, y + 2, c); s.pset(x + 4, y + 2, c); s.pset(x + 2, y + 4, c); s.pset(x + 4, y + 4, c);
+  };
+})(window.G);
