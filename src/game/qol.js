@@ -43,11 +43,6 @@
     { key: 'tradeEvo', label: 'TRADE EVOLUTIONS', ...ON_OFF, def: true, desc: 'KADABRA, MACHOKE, GRAVELER and HAUNTER evolve at Lv 37. No trade needed.' },
     { cat: 'SAVING' },
     { key: 'autosave', label: 'AUTOSAVE', ...ON_OFF, def: true, desc: 'Saves when you enter a town or city from a route. Starts after your first manual SAVE.' },
-    { cat: 'LEVY ST.' },
-    { link: 'updates', label: 'GET UPDATES', desc: 'Occasional emails from Levy St. on AI x gaming x consumer. Opens the sign-up box.' },
-    { link: 'guides', label: 'GUIDES', desc: 'POKéMON RED guides, POKéDEX and maps (opens the site).' },
-    { link: 'mail', label: 'CONTACT', desc: 'Email hello@levystreet.com.' },
-    { link: 'github', label: 'GITHUB', desc: 'The source code on GitHub.' },
     { done: true, label: 'DONE', desc: 'Back to the game. Your settings are saved with your game.' },
   ];
   const BY = {}; for (const o of OPTS) if (o.key) BY[o.key] = o;

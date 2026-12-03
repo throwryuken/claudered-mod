@@ -6,10 +6,10 @@
   'use strict';
   const { Surface, hex, mix, shade, bayer, hash2 } = G.gfx;
   const F = G.font;
-  const HOME = 'https://github.com/levy-street/pokemon-claude-red', GAME = 'Pokemon Claude Red';
+  const HOME = 'https://github.com/throwryuken/claudered-mod', GAME = 'Pokemon Throwryuken';
   const hosted = typeof location !== 'undefined' && /^https?:$/.test(location.protocol) && !/^(localhost|127\.|\[::1\])/.test(location.hostname);
   const host = hosted ? location.host.replace(/^www\./, '') : '';
-  const URL_TEXT = host && host.length <= 16 ? host : 'levystreet.com'; // the card footer fits ~16 characters
+  const URL_TEXT = host && host.length <= 22 ? host : 'throwryuken'; // the card footer is tight; fallback is short
 
   const GYMS = { BROCK: ['PewterGym', 0], MISTY: ['CeruleanGym', 1], LT_SURGE: ['VermilionGym', 2], ERIKA: ['CeladonGym', 3], KOGA: ['FuchsiaGym', 4], SABRINA: ['SaffronGym', 5], BLAINE: ['CinnabarGym', 6], GIOVANNI: ['ViridianGym', 7] };
   const GYM_TYPE = ['ROCK', 'WATER', 'ELECTRIC', 'GRASS', 'POISON', 'PSYCHIC_TYPE', 'FIRE', 'GROUND'];

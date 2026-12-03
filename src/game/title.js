@@ -102,9 +102,8 @@
       let opts = [], r;
       G.engine.push(title); title.done = false;
       for (;;) {
-        opts = (G.hasSave() ? ['CONTINUE'] : []).concat(['NEW GAME', "WHO'S THAT POKéMON?"], G.cloudMenu ? ['CLOUD SAVE'] : [], ['SAVE TRANSFER', 'OPTION']);
+        opts = (G.hasSave() ? ['CONTINUE'] : []).concat(['NEW GAME', "WHO'S THAT POKéMON?"], ['SAVE TRANSFER', 'OPTION']);
         r = yield* G.choose(opts, { x: 6, y: 6, w: 150, noCancel: true });
-        if (opts[r] === 'CLOUD SAVE') { yield* G.cloudMenu(); continue; }
         if (opts[r] === 'SAVE TRANSFER') { yield* G.saveTransferMenu(); continue; }
         if (opts[r] === 'OPTION') { G.state = G.state || G.newState(); yield* G.optionsMenu(); continue; }
         if (opts[r] === "WHO'S THAT POKéMON?") { yield* G.whosThatPokemon(); G.music && G.music('title'); continue; }
