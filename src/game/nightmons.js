@@ -26,15 +26,28 @@
     return Object.assign({}, w, { grass: Object.assign({}, w.grass, { mons }) });
   };
   G.nightActive = () => on() && G.isNightNow();
+  // The encounter code (src/game/glitches.js) reads the grass list from its RAM copy, loaded when a map loads. For the
+  // length of one check, and only while that copy is still the map's own list (so the old man / Trainer-Fly glitches keep
+  // working on their scrambled lists), slots 7 and 8 are swapped for the night picks and then put back.
+  const indexOf = sp => { if (!G.glitch || !G.glitch.speciesFor) return 0; for (let k = 1; k < 256; k++) if (G.glitch.speciesFor(k) === sp) return k; return 0; };
+  function swapRam(cnst) {
+    const S = G.state, w = G.DATA.wild[cnst]; if (!S || !S.glitch || !w || !w.grass || !w.grass.mons || w.grass.mons.length !== 10) return null;
+    const g = S.glitch.grass; if (!Array.isArray(g) || g.length !== 20) return null;
+    const mons = w.grass.mons;
+    for (let i = 0; i < 10; i++) if (g[i * 2] !== (mons[i][0] & 255) || G.glitch.speciesFor(g[i * 2 + 1]) !== mons[i][1]) return null; // scrambled: leave it
+    const night = g.slice();
+    for (let i = 0; i < SLOTS.length; i++) { const [lv, sp] = NIGHT[cnst][i], ix = indexOf(sp); if (!ix) return null; night[SLOTS[i] * 2] = lv & 255; night[SLOTS[i] * 2 + 1] = ix; }
+    return { S, g, night };
+  }
   if (G.encounters && G.encounters.check) {
     const orig = G.encounters.check;
     G.encounters.check = function (map) {
       const cnst = map && map.d && map.d.cnst;
       if (!cnst || !NIGHT[cnst] || !G.nightActive()) return orig.apply(this, arguments);
-      const base = G.DATA.wild[cnst], nt = G.nightTable(cnst);
-      if (!nt) return orig.apply(this, arguments);
-      G.DATA.wild[cnst] = nt;
-      try { return orig.apply(this, arguments); } finally { G.DATA.wild[cnst] = base; }
+      const sw = swapRam(cnst);
+      if (!sw) return orig.apply(this, arguments);
+      sw.S.glitch.grass = sw.night;
+      try { return orig.apply(this, arguments); } finally { sw.S.glitch.grass = sw.g; }
     };
   }
 })(window.G);

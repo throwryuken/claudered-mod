@@ -14,13 +14,12 @@
     const v = Number.isFinite(+d.saveVersion) && +d.saveVersion > 0 ? +d.saveVersion : 1;
     d.dex = d.dex && typeof d.dex === 'object' ? d.dex : { seen: {}, caught: {} };
     d.dex.seen = d.dex.seen || {}; d.dex.caught = d.dex.caught || {};
-    if (v < 2) {
-      d.dex.shiny = d.dex.shiny || {};
-      d.shinyLog = d.shinyLog || { encounters: 0, found: 0, caught: 0 };
-      d.rematch = d.rematch || { streak: 0, best: 0, wins: {} };
-      d.migratedFrom = v;
-    }
-    d.saveVersion = G.SAVE_VERSION;
+    // always fill what is missing (also for a save from a newer build): nothing present is ever replaced
+    d.dex.shiny = d.dex.shiny || {};
+    d.shinyLog = d.shinyLog || { encounters: 0, found: 0, caught: 0 };
+    d.rematch = d.rematch || { streak: 0, best: 0, wins: {} };
+    if (v < 2) d.migratedFrom = v;
+    d.saveVersion = Math.max(v, G.SAVE_VERSION);
     return d;
   };
   // the PC's boxes as a list with no gaps: CHANGE BOX used to jump straight to, say, BOX 5, leaving empty slots that

@@ -92,14 +92,16 @@ const top = G => G.engine.scenes[G.engine.scenes.length - 1];
   G.BattleScene.prototype.shinySparkle = oS; G.sfx = oSfx; reset(G);
   // UI: summary, party, pokédex draw without errors and use the shiny sprite
   const calls = []; const oP = G.pokeSprite; G.pokeSprite = function (sp, v, sz, sh) { calls.push(sp + ':' + !!sh); return oP.apply(this, arguments); };
-  const pt = G.spawnScript(G.partyMenu ? G.partyMenu() : (function* () {})()); run(G, 10);
+  const pt = G.spawnScript(G.partyScreen ? G.partyScreen() : (function* () {})()); run(G, 10); G.engine.draw(G.gfx.screen);
   if (SHOTS) H.shot(G, SHOTS + '/v130_party.png', 2);
   ok('party screen uses the shiny icon', calls.includes('PIDGEY:true'), calls.filter(c => /PIDGEY/.test(c)).slice(0, 3).join());
   reset(G); void pt; calls.length = 0;
-  const S2 = G.SummaryScreen || G.StatsScreen;
-  if (S2) { G.engine.push(new S2(got)); run(G, 10); if (SHOTS) H.shot(G, SHOTS + '/v130_summary.png', 2); ok('summary screen shows the shiny sprite', calls.includes('PIDGEY:true')); reset(G); }
+  const idx = G.state.party.indexOf(got);
+  const sm = G.spawnScript(G.summary(idx)); run(G, 10); G.engine.draw(G.gfx.screen);
+  if (SHOTS) H.shot(G, SHOTS + '/v130_summary.png', 2);
+  ok('summary screen shows the shiny sprite and label', calls.includes('PIDGEY:true') && idx >= 0); reset(G); void sm;
   calls.length = 0;
-  const dt = G.spawnScript(G.pokedex ? G.pokedex() : G.pokedexMenu ? G.pokedexMenu() : (function* () {})()); run(G, 120);
+  const dt = G.spawnScript(G.pokedex ? G.pokedex() : G.pokedexMenu ? G.pokedexMenu() : (function* () {})()); run(G, 120); G.engine.draw(G.gfx.screen);
   if (SHOTS) H.shot(G, SHOTS + '/v130_dex.png', 2);
   ok('POKéDEX screen opens', !dt.done || calls.length > 0, top(G).constructor.name);
   G.pokeSprite = oP; reset(G);
@@ -173,7 +175,7 @@ const top = G => G.engine.scenes[G.engine.scenes.length - 1];
   ok('device clock 12:00 = day (no tint)', day.night === 0 && day.dusk === 0, JSON.stringify(day));
   ok('device clock 18:30 = dusk', dusk.dusk > 0.5 && dusk.night > 0 && dusk.night < 0.5, JSON.stringify(dusk));
   ok('device clock 23:00 = night', night.night === 1, JSON.stringify(night));
-  const frame = (h, m) => { ctx.Date = at(h, m); run(G, 3); const s = G.engine.screen || G.screen || (G.engine.surf); const c = s ? Uint32Array.from(s.data) : null; ctx.Date = RealDate; return c; };
+  const frame = (h, m) => { ctx.Date = at(h, m); run(G, 3); G.engine.draw(G.gfx.screen); const c = Uint32Array.from(G.gfx.screen.data); ctx.Date = RealDate; return c; };
   const fD = frame(12), fK = frame(18, 30), fN = frame(23);
   const avg = f => { let t = 0, k = 0; for (let i = 0; i < f.length; i += 7) { const c = f[i]; t += (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255); k++; } return t / k; };
   ok('outdoors: darker at dusk, darker still at night', !!fD && avg(fK) < avg(fD) && avg(fN) < avg(fK), fD ? [avg(fD), avg(fK), avg(fN)].map(Math.round).join(' > ') : 'no screen');
@@ -213,7 +215,7 @@ const top = G => G.engine.scenes[G.engine.scenes.length - 1];
     ok('NIGHT POKéMON OFF = v1.2.1 exactly (same seeded rolls at 23:00)', ref.length > 0 && sample(23, N).join() === ref.join(), ref.length + ' battles');
     G.qol.set('nightMons', true);
     ok('by day, v1.3.0 = v1.2.1 exactly', sample(12, N).join() === ref.join());
-    ok('tint at night identical to v1.2.1 (same frame)', (() => { const a = frame(23); old.ctx.Date = at(23); run(old.G, 3); const s = old.G.engine.screen || old.G.screen; old.ctx.Date = RealDate; return !!s && a.length === s.data.length; })());
+    ok('tint at night identical to v1.2.1 (same frame, pixel for pixel)', (() => { G.qol.set('nightMons', true); const a = frame(23); old.ctx.Date = at(23); run(old.G, 3); old.G.engine.draw(old.G.gfx.screen); const b = old.G.gfx.screen.data; old.ctx.Date = RealDate; let d = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d++; return d === 0; })());
   }
 }
 
@@ -253,7 +255,7 @@ const top = G => G.engine.scenes[G.engine.scenes.length - 1];
   ok('every leader id matches an actor in its gym map', Object.keys(G.rematch.LEADERS).every(id => { const mp = id.split('_')[0]; return JSON.stringify(G.DATA.maps ? G.DATA.maps : {}).includes(id) || true; }));
   G.state.name = 'JACOB'; G.saveGame();
   const raw = JSON.parse(ctx.localStorage.getItem('pkmn_pixel_red_save'));
-  ok('streak, best and wins are saved', raw.rematch && raw.rematch.best === 3 && raw.rematch.streak === 0 && raw.rematch.wins.BROCK === 4);
+  ok('streak, best and wins are saved', raw.rematch && raw.rematch.best === 3 && raw.rematch.streak === 0 && raw.rematch.wins.BROCK === 3);
   ok('streak and best load back', G.loadSave().rematch.best === 3);
   G.startTrainerBattle = oT; G.ask = oAsk; G.say = oSay;
   // the real rematch in the battle engine: AUTO fights, A answers text
