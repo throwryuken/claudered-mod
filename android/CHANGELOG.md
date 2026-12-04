@@ -2,6 +2,10 @@
 
 Dates are America/Denver.
 
+## 1.3.0 — 2026-12-03
+
+Game f10efba (merge of v1.3.0-wip). Shiny hunting (1/4096 wild odds, sparkle, counter, shiny palettes for all 151, shown in the POKéDEX and summary, saved), NIGHT POKéMON on eight routes (SETTINGS toggle, device clock), post-game gym rematches at Lv 60+ with a saved win streak, and a save version key with migration for v1.0–v1.2.1 saves. Code Stress review (Dec 3) fixed two issues and two polish items: PT-1, a wrong-type shinyLog/rematch/dex.shiny is treated as missing so it cannot crash a wild battle, catch or rematch; PT-2, night checks cache each species' internal index; PT-3, SAVE keeps a newer saveVersion; PT-4, nightActive is computed once per frame. versionCode 8. Still debug-signed with the same Android debug key as v1.0.0–v1.2.1.
+
 ## 1.2.1 — 2026-12-03
 
 Game 4c67461. Page metadata (OG, Twitter, canonical, screen-reader copy) retitled to Pokémon Throwryuken Edition; Levy Street / claudered.dev / hello@levystreet.com entries and JSON-LD dropped. Dead G.track analytics call sites removed. Intro LEVY ST. GAMES card, logo, and Celadon office art kept. versionCode 7. Still debug-signed with the same Android debug key as v1.0.0–v1.2.0.
