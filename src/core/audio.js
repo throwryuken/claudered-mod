@@ -353,6 +353,7 @@
     fly: t => { for (let i = 0; i < 6; i++) noise(t + i * 0.08, 0.06, { freq: 900 + i * 200, vol: 0.2, dest: sfxGain }); },
     teleport: t => { for (let i = 0; i < 8; i++) tone(t + i * 0.04, 400 + i * 150, 0.04, { duty: 0.25, vol: 0.1, dest: sfxGain }); },
     elevator: t => tone(t, 110, 1.0, { duty: 0.5, vol: 0.08, dest: sfxGain }), ding: t => tone(t, 1760, 0.4, { wave: 'sine', vol: 0.2, dest: sfxGain }),
+    shiny: t => { for (let i = 0; i < 4; i++) tone(t + i * 0.07, [2093, 2637, 3136, 2637][i], 0.06, { duty: 0.25, vol: 0.09, dest: sfxGain }); }, // v1.3.0 shiny sparkle
     victory: t => {}, shrink: t => tone(t, 880, 0.5, { duty: 0.25, vol: 0.12, slide: 0.25, dest: sfxGain }),
   };
   const SFX_ALIAS = { item: 'get_item', ding: 'ding', horn: 'elevator' };

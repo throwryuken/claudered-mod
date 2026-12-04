@@ -244,6 +244,7 @@
 
   G.startWildBattle = function* (species, level, opts) {
     const m = new G.Mon(species, level, { ot: 'WILD' });
+    if (G.shiny) G.shiny.roll(m, opts); // v1.3.0 shiny hunting (src/game/shiny.js)
     return yield* runBattle(Object.assign({ type: 'wild', enemyParty: [m] }, opts || {}));
   };
 

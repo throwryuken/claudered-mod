@@ -75,6 +75,28 @@ THROWRYUKEN EDITION round (?v=ed1):
   FLY and battles don't save. tools/autosavetest.js.
 - EXP. SHARE is always on: every party member that hasn't fainted gets the same full share as the battler
   (EXP.ALL no longer changes it).
+- v1.3.0 (Dec 3, 2026, America/Denver):
+  - SHINY HUNTING: every wild encounter rolls 1/4096 (ghosts, link battles and scripted ones never do). A shiny gets a
+    sparkle + chime when it appears, a recoloured palette for all 151 (FireRed-style 16-colour sprites redrawn through a
+    swapped palette, shape untouched; canonical shiny colours where known, e.g. black CHARIZARD, red GYARADOS), a SHINY label
+    in the summary and a star in the party, side panel and POKéDEX. The POKéDEX panel shows the odds, shinies found,
+    wild encounters and shinies caught. The flag is saved on the POKéMON (`shiny: true`, written only when set). Code:
+    src/game/shiny.js, `G.shiny`, `G.forceShiny` (tests),
+  - NIGHT POKéMON (SETTINGS, default ON, needs DAY/NIGHT ON): from 19:00 to 06:00 on the device clock, slots 7 and 8 of the
+    grass table (about 10% of grass encounters) on ROUTE 2 (ODDISH 4/5), ROUTE 3 (CLEFAIRY 8/9), ROUTE 5 and 6 (MEOWTH
+    14/16), ROUTE 8 (GASTLY 18/20), ROUTE 14 (GASTLY 24, HAUNTER 28), ROUTE 24 (VENONAT 13/14), ROUTE 25 (VENONAT 13/15)
+    are swapped for a nocturnal one. OFF (or by day) = the original encounters exactly. The dusk/night tint was already
+    there (DAY/NIGHT). Code: src/game/nightmons.js.
+  - GYM REMATCHES: once you are CHAMPION (or have any HALL OF FAME record), BROCK, MISTY, LT.SURGE, ERIKA, KOGA, SABRINA and
+    BLAINE offer a rematch with six POKéMON at Lv 60-64 (GIOVANNI has left his gym, as in Red). Each win adds to the
+    REMATCH STREAK (best streak saved too); a loss resets it. NO = the leader's normal talk. Code: src/game/rematch.js.
+  - SAVES: a `saveVersion` key (now 2). Saves from v1.0-v1.2.1 load as version 1, get the new fields filled in and are only
+    rewritten by the next SAVE; nothing is dropped. A newer save keeps its version when this build saves it. A v1.2.1 build
+    still loads a v1.3.0 save.
+  - Code Stress (Dec 3, 2026, America/Denver): PT-1, a wrong-type shinyLog/rematch/dex.shiny is treated as missing so it
+    cannot crash a wild battle, catch or rematch; PT-2, night checks cache each species' internal index; PT-3, SAVE keeps a
+    newer saveVersion; PT-4, nightActive is computed once per frame.
+  - Checks: node tools/v130test.js [v1.2.1-checkout] [v1.2.1-save.json] [shots-dir]; python3 tools/v130browser.py [base] [shots-dir].
 Test battles: ?map=PalletTown&mon=PIKACHU&plv=30&moves=THUNDERBOLT,EMBER,DIG,QUICK_ATTACK,THUNDER_WAVE,AGILITY,SURF,SLAM&battle=GYARADOS&lv=22
   (trainer: &trainer=BROCK&tn=1 instead of &battle=..., &balls=0 for no balls)
 Checks: node tools/edtest.js [shots-dir], node tools/catchtest.js
