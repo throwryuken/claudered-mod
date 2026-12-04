@@ -23,7 +23,7 @@ const EIGHT = ['THUNDERBOLT', 'EMBER', 'DIG', 'QUICK_ATTACK', 'THUNDER_WAVE', 'A
 // ---------- 0. title screen ----------
 {
   const html = fs.readFileSync(path.join(H.ROOT, 'index.html'), 'utf8');
-  ok('page <title> is POKéMON THROWRYUKEN EDITION', /<title>POKéMON THROWRYUKEN EDITION<\/title>/.test(html));
+  ok('page <title> is Pokémon Throwryuken Edition (retitled in v1.2.1)', /<title>Pokémon Throwryuken Edition<\/title>/.test(html));
   const { G } = boot('?map=PalletTown&x=5&y=6');
   const L = G.titleLogo();
   ok('the badge is wider to fit THROWRYUKEN EDITION', L.red.w > 150 && L.red.w < 310, L.red.w + 'px');

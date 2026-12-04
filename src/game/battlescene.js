@@ -61,7 +61,7 @@
       const m = this.mon(k);
       const sp = this.transformed[k] || m.species;
       if (this.subs[k]) return G.substituteSprite(k === 'p' ? 'back' : 'front');
-      return G.pokeSprite(sp, k === 'p' ? 'back' : 'front');
+      return G.pokeSprite(sp, k === 'p' ? 'back' : 'front', undefined, !this.transformed[k] && !!m.shiny);
     }
     update() { this.t++; if (G.autoBattle && G.autoBattle.sim) G.autoBattle.simInput(); }
 
@@ -275,6 +275,7 @@
         this.tint.e = null;
         if (G.cry) G.cry(b.mon(b.e).species);
         yield* this.shinyBounce('e');
+        if (b.mon(b.e).shiny) yield* this.shinySparkle('e');
         this.boxes.e = true;
         G.dexSeen && G.dexSeen(b.mon(b.e).species);
         yield* this.msg('Wild ' + b.mon(b.e).name + ' appeared!');
@@ -294,6 +295,23 @@
       this.playerPicX = null;
       yield* this.ballOpen('p');
       this.boxes.p = true;
+    }
+    // v1.3.0: stars burst around a shiny POKéMON as it appears (src/game/shiny.js)
+    *shinySparkle(k) {
+      const base = k === 'e' ? E_POS : P_POS, cx = base.x, cy = base.y - 26;
+      if (G.sfx) G.sfx('shiny');
+      const prev = this.overlay;
+      for (let i = 0; i < 36; i++) {
+        this.overlay = (s) => {
+          if (prev) prev(s, this);
+          for (let j = 0; j < 6; j++) {
+            const a = j / 6 * Math.PI * 2 + i * 0.05, r = 6 + i * 0.9, ph = (i + j * 4) % 12;
+            if (ph < 8 && G.shinyStar) G.shinyStar(s, Math.round(cx + Math.cos(a) * r) - 3, Math.round(cy + Math.sin(a) * r * 0.8) - 3, ph < 4 ? G.gfx.hex('#fff8c0') : G.gfx.hex('#f8d030'));
+          }
+        };
+        yield;
+      }
+      this.overlay = prev;
     }
     *shinyBounce(k) { for (let i = 0; i < 12; i++) { this.offs[k].y = -Math.round(Math.sin(i / 12 * Math.PI) * 4); yield; } this.offs[k].y = 0; }
     *ballOpen(k) {
@@ -315,6 +333,7 @@
       this.scale[k] = 1; this.tint[k] = null;
       if (G.cry) G.cry(this.mon(k).species);
       yield* this.shinyBounce(k);
+      if (this.mon(k).shiny) yield* this.shinySparkle(k);
     }
     *chooseAction(b) {
       const m = b.mon(b.p), AB = G.autoBattle;

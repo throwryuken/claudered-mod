@@ -837,6 +837,7 @@
       yield* ui.msg('All right! ' + E.sp.name + ' was caught!');
       const isNew = !G.state.dex.caught[E.species];
       G.dexCaught && G.dexCaught(E.species);
+      if (E.shiny && G.shiny) G.shiny.caught(E);
       if (isNew) { yield* ui.msg('New POKéDEX data will be added for ' + E.sp.name + '!'); yield* ui.dexEntry(E.species); }
       E.status = E.status; E.ot = G.state.name; E.otId = G.state.trainerId || 0;
       yield* G.receiveMon(E, ui);

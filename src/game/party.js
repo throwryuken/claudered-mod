@@ -130,7 +130,7 @@
         if ((j === 0 || j === h - 1) && (k === 0 || k === w - 1)) continue;
         s.pset(x + k, y + j, c);
       }
-      const icon = G.pokeSprite(m.species, 'front', 32);
+      const icon = G.pokeSprite(m.species, 'front', 32, !!m.shiny);
       const bob = sel && !fainted ? (Math.floor(this.t / 8) % 2) * -2 : 0;
       const tc = P.white, sh = shade(base, -0.45);
       if (i === 0) {
@@ -183,7 +183,8 @@
       G.ui.text(s, 'No.' + String(sp.dex).padStart(3, '0'), 14, 12);
       G.ui.text(s, m.name, 60, 12);
       F.drawSmall(s, 'Lv' + m.level, 130, 14, INK);
-      s.blit(G.pokeSprite(m.species, 'front'), 50, 34 + Math.round(Math.sin(this.t / 20)));
+      s.blit(G.pokeSprite(m.species, 'front', undefined, !!m.shiny), 50, 34 + Math.round(Math.sin(this.t / 20)));
+      if (m.shiny && G.shinyStar) { G.shinyStar(s, 14, 30); F.drawSmall(s, 'SHINY', 24, 32, INK); }
       if (m.status) statusTag(s, 12, 104, m.status);
       const typesX = 60;
       m.types.forEach((t, i) => this.typeTag(s, typesX + i * 46, 104, t));

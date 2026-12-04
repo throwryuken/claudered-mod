@@ -36,12 +36,12 @@
     const fnt = m.hp <= 0;
     if (h < 52) { // PHONE strip: sprite left, name / level / HP right
       const sp = h >= 36 && w >= 70 ? 32 : 24;
-      s.blit(G.pokeSprite(m.species, 'front', sp), x + 1, y + ((h - sp) >> 1), fnt ? { alpha: 0.35 } : undefined);
+      s.blit(G.pokeSprite(m.species, 'front', sp, !!m.shiny), x + 1, y + ((h - sp) >> 1), fnt ? { alpha: 0.35 } : undefined);
       const tx = x + sp + 2, n = Math.max(3, Math.floor((x + w - 2 - tx) / 5));
       txt(s, m.name.slice(0, n), tx, y + 4, fnt ? C.dim : C.ink); txt(s, fnt ? 'FNT' : 'L' + m.level, tx, y + 13, C.dim);
       hpBar(s, tx, y + h - 7, x + w - 3 - tx, m); return;
     }
-    s.blit(G.pokeSprite(m.species, 'front', 32), x + ((w - 32) >> 1), y + 2, fnt ? { alpha: 0.35 } : undefined);
+    s.blit(G.pokeSprite(m.species, 'front', 32, !!m.shiny), x + ((w - 32) >> 1), y + 2, fnt ? { alpha: 0.35 } : undefined);
     txt(s, m.name.slice(0, Math.max(9, Math.floor((w - 4) / 5))), x + 3, y + 35, fnt ? C.dim : C.ink);
     txt(s, fnt ? 'FNT' : 'L' + m.level, x + 3, y + 43, C.dim);
     hpBar(s, x + 3, y + h - 5, w - 6, m);
@@ -108,7 +108,7 @@
     if (!sc) { txt(s, 'NO BATTLE RIGHT NOW', 6, y0 + 4, C.dim); txt(s, 'THE MATCHUP SHOWS UP HERE IN BATTLES', 6, y0 + 14, C.dim); return; }
     const b = sc.b, foe = b.mon(b.e), me = b.mon(b.p), ft = b.types ? b.types(b.e) : G.DATA.species[foe.species].types;
     box(s, 4, y0, 60, P.H - y0 - 4);
-    s.blit(G.pokeSprite(foe.species, 'front', 48), 10, y0 + 2);
+    s.blit(G.pokeSprite(foe.species, 'front', 48, !!foe.shiny), 10, y0 + 2);
     txt(s, foe.name.slice(0, 10), 8, y0 + 49, C.ink);
     let ty = y0 + 57; for (const t of ft) { if (ty + 9 <= P.H - 5) tag(s, t, 8, ty); ty += 10; }
     const by = {}; for (const t of Object.keys(G.TYPE_COL)) { const k = G.typeMult(t, ft); (by[k] = by[k] || []).push(t); }
