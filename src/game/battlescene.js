@@ -51,7 +51,7 @@
       this.menu = null; this.fx = []; this.shake = 0; this.flash = 0; this.flashColor = P.white;
       this.trainerX = null; this.playerPicX = null; this.trainerPic = null;
       this.platformSlide = 1; this.expDisp = null; this.statsBox = null;
-      this.overlay = null; this.subs = { p: false, e: false };
+      this.overlay = null; this.shinyBurst = null; this.subs = { p: false, e: false };
       this.transformed = { p: null, e: null };
       this.screenFx = null; // wave distortion etc.
     }
@@ -110,6 +110,7 @@
       // effects under UI
       for (let i = this.fx.length - 1; i >= 0; i--) { const f = this.fx[i]; if (f.layer === 'ui') continue; if (f.draw(s, this) === false) this.fx.splice(i, 1); }
       if (this.screenFx) this.screenFx(s, this);
+      if (this.shinyBurst) this.drawShinyBurst(s); // v1.3.1: above the sprite, below the HUD
       if (this.flash > 0) { const d = s.data, c = this.flashColor, a = Math.min(1, this.flash); for (let i = 0; i < 320 * 132; i++) d[i] = mix(d[i], c, a); this.flash -= 0.12; }
       // HP boxes
       if (this.boxes.e) this.drawEnemyBox(s);
@@ -133,6 +134,10 @@
       this.hpBox(s, x, y, w, h, 'e');
       const nm = m.name;
       F.draw(s, nm, x + 10, y + 6, INK, INK_SH);
+      if (m.shiny && G.shinyPlateStar) { // v1.3.1: enemy-only ★, same height as the Lv glyphs
+        const sx = Math.min(x + 10 + F.measure(nm) + 4, x + w - 38);
+        G.shinyPlateStar(s, sx, y + 10);
+      }
       G.font.drawSmall(s, 'Lv' + m.level, x + w - 34, y + 8, INK);
       if (m.status) this.statusBadge(s, x + 10, y + 21, m.status);
       this.hpBar(s, x + 44, y + 22, 78, this.disp.e / m.maxhp);
@@ -272,10 +277,10 @@
       this.platformSlide = 1;
       if (b.wild) {
         for (let i = 10; i >= 0; i--) { this.tint.e = [P.black, i / 14]; yield; }
-        this.tint.e = null;
+        this.tint.e = null; // colours are visible; a shiny burst starts now, under the HUD, while bounce and the nameplate follow
+        if (b.mon(b.e).shiny) yield* this.shinySparkle('e');
         if (G.cry) G.cry(b.mon(b.e).species);
         yield* this.shinyBounce('e');
-        if (b.mon(b.e).shiny) yield* this.shinySparkle('e');
         this.boxes.e = true;
         G.dexSeen && G.dexSeen(b.mon(b.e).species);
         yield* this.msg('Wild ' + b.mon(b.e).name + ' appeared!');
@@ -296,22 +301,39 @@
       yield* this.ballOpen('p');
       this.boxes.p = true;
     }
-    // v1.3.0: stars burst around a shiny POKéMON as it appears (src/game/shiny.js)
+    // v1.3.1 Art Director: 6 four-point stars on a ring, staggered, plus a 2-frame additive white flash.
+    // Starts in the same frame the silhouette drops; does not block the intro, so the nameplate can slide in over it.
     *shinySparkle(k) {
-      const base = k === 'e' ? E_POS : P_POS, cx = base.x, cy = base.y - 26;
       if (G.sfx) G.sfx('shiny');
-      const prev = this.overlay;
-      for (let i = 0; i < 36; i++) {
-        this.overlay = (s) => {
-          if (prev) prev(s, this);
-          for (let j = 0; j < 6; j++) {
-            const a = j / 6 * Math.PI * 2 + i * 0.05, r = 6 + i * 0.9, ph = (i + j * 4) % 12;
-            if (ph < 8 && G.shinyStar) G.shinyStar(s, Math.round(cx + Math.cos(a) * r) - 3, Math.round(cy + Math.sin(a) * r * 0.8) - 3, ph < 4 ? G.gfx.hex('#fff8c0') : G.gfx.hex('#f8d030'));
-          }
-        };
-        yield;
+      this.shinyBurst = { start: G.frame, k };
+      return;
+    }
+    spriteCenter(k) {
+      const base = k === 'e' ? E_POS : P_POS, o = this.offs[k], slide = this.platformSlide;
+      const off = Math.round((1 - slide) * (k === 'e' ? -320 : 320));
+      const bob = k === 'p' && !this.menuActive ? 0 : (k === 'e' ? 0 : Math.round(Math.sin(this.t / 14)));
+      const yTop = base.y - 64 + o.y + (k === 'e' ? 10 : 12) + bob + this.idle(k);
+      const sc = this.scale[k] || 1, w = 64 * sc;
+      return { x: base.x + o.x + off, y: yTop + 64 - w / 2, w };
+    }
+    shinyBurstStars(age) {
+      const B = G.SHINY_BURST, tMs = G.shinyBurstAgeMs(age == null ? (G.frame - (this.shinyBurst && this.shinyBurst.start || G.frame)) : age);
+      const c = this.spriteCenter((this.shinyBurst && this.shinyBurst.k) || 'e'), r = c.w * B.RADIUS;
+      const out = [];
+      for (let j = 0; j < B.STARS; j++) {
+        const sc = G.shinyBurstScale(j, tMs), a = -Math.PI / 2 + j * Math.PI * 2 / B.STARS;
+        out.push({ j, scale: sc, x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r });
       }
-      this.overlay = prev;
+      return out;
+    }
+    drawShinyBurst(s) {
+      const B = G.SHINY_BURST, age = G.frame - this.shinyBurst.start, k = this.shinyBurst.k;
+      if (age >= Math.ceil(B.TOTAL_MS / (1000 / 60))) { this.shinyBurst = null; return; }
+      if (this.show[k] && !this.hidden[k] && age < B.FLASH_FRAMES) {
+        const spr = this.sprite(k), c = this.spriteCenter(k);
+        s.blit(spr, c.x - 32, c.y - 32, { sil: P.white, add: B.FLASH_ADD });
+      }
+      if (G.shinyBurstStar) for (const st of this.shinyBurstStars(age)) G.shinyBurstStar(s, st.x, st.y, st.scale);
     }
     *shinyBounce(k) { for (let i = 0; i < 12; i++) { this.offs[k].y = -Math.round(Math.sin(i / 12 * Math.PI) * 4); yield; } this.offs[k].y = 0; }
     *ballOpen(k) {
@@ -331,9 +353,9 @@
       this.show[k] = true; this.scale[k] = 0.1; this.tint[k] = [P.white, 1];
       for (let i = 1; i <= 12; i++) { this.scale[k] = i / 12; this.tint[k] = [hex('#ffd0f0'), 1 - i / 14]; yield; }
       this.scale[k] = 1; this.tint[k] = null;
+      if (this.mon(k).shiny) yield* this.shinySparkle(k);
       if (G.cry) G.cry(this.mon(k).species);
       yield* this.shinyBounce(k);
-      if (this.mon(k).shiny) yield* this.shinySparkle(k);
     }
     *chooseAction(b) {
       const m = b.mon(b.p), AB = G.autoBattle;

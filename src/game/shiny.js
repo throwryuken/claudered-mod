@@ -282,9 +282,41 @@
     return (cache[key] = s);
   };
   G.monSprite = (m, view, size) => G.pokeSprite(m.species, view || 'front', size, !!(m && m.shiny));
-  G.shinyStar = function (s, x, y, col) { // a 7x7 four-point star
+  G.shinyStar = function (s, x, y, col) { // a 7x7 four-point star (POKéDEX / summary / party)
     const c = col || G.gfx.hex('#f8d030');
     for (let i = -3; i <= 3; i++) { s.pset(x + 3 + i, y + 3, c); s.pset(x + 3, y + 3 + i, c); }
     s.pset(x + 2, y + 2, c); s.pset(x + 4, y + 2, c); s.pset(x + 2, y + 4, c); s.pset(x + 4, y + 4, c);
   };
+  // v1.3.1 Art Director: 7x7 cross, white core, gold tips; scaled about its centre
+  const CORE = G.gfx.hex('#ffffff'), TIP = G.gfx.hex('#ffe46b');
+  const burstGlyph = (() => {
+    const s = new G.gfx.Surface(7, 7);
+    for (let i = -3; i <= 3; i++) {
+      const c = Math.abs(i) <= 1 ? CORE : TIP;
+      s.pset(3 + i, 3, c); s.pset(3, 3 + i, c);
+    }
+    return s;
+  })();
+  G.shinyBurstStar = function (s, cx, cy, scale) {
+    if (!scale || scale <= 0) return;
+    const d = Math.max(1, Math.round(7 * scale));
+    s.blitScaled(burstGlyph, Math.round(cx) - d / 2, Math.round(cy) - d / 2, d, d);
+  };
+  const FILL = G.gfx.hex('#ffd447'), OUT = G.gfx.hex('#3a2a00');
+  // 5px-tall four-point star (matches the Lv glyphs) with a 1 game-px outline
+  G.shinyPlateStar = function (s, x, y) {
+    const fill = [[0, -2], [0, -1], [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [0, 1], [0, 2]];
+    for (const [dx, dy] of fill) {
+      for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) s.pset(x + dx + ox, y + dy + oy, OUT);
+    }
+    for (const [dx, dy] of fill) s.pset(x + dx, y + dy, FILL);
+  };
+  const FPS = 60, MS = 1000 / FPS;
+  G.SHINY_BURST = { STARS: 6, STAGGER_MS: 60, DURATION_MS: 360, TOTAL_MS: 800, RADIUS: 0.6, FLASH_FRAMES: 2, FLASH_ADD: 0.5 };
+  G.shinyBurstScale = function (j, tMs) {
+    const u = (tMs - j * G.SHINY_BURST.STAGGER_MS) / G.SHINY_BURST.DURATION_MS;
+    if (u < 0 || u > 1) return 0;
+    return u < 0.5 ? u * 2 : (1 - u) * 2;
+  };
+  G.shinyBurstAgeMs = age => age * MS;
 })(window.G);
