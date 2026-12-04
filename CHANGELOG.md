@@ -2,6 +2,13 @@
 
 Dates are America/Denver.
 
+## 1.3.1 — 2026-12-03
+
+Shiny readability polish (Art Director). No gameplay or save changes.
+
+- **Sparkle burst:** when a shiny's colours are revealed, a 2-frame additive white flash (0.5) hits the whole sprite, then six 7×7 four-point stars (white core, gold #FFE46B tips) pop on a ring at 0.6× the sprite's width. They stagger 60 ms apart and each scales 0→1→0 over 360 ms, about 800 ms in all. Drawn above the sprite and below the HUD. The shiny chime is unchanged.
+- **Nameplate ★:** a gold ★ (#FFD447, 1 px #3A2A00 outline) sits just after the enemy name, at the same height as the Lv glyphs, once the nameplate slides in, and stays for the battle. Enemy shinies only; the player's plate is unchanged.
+
 ## 1.3.0 — 2026-12-03
 
 Shiny hunting, night-only POKéMON, and post-game gym rematches. Saves from v1.0–v1.2.1 still load.
