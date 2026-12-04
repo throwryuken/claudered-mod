@@ -29,7 +29,13 @@
   // The encounter code (src/game/glitches.js) reads the grass list from its RAM copy, loaded when a map loads. For the
   // length of one check, and only while that copy is still the map's own list (so the old man / Trainer-Fly glitches keep
   // working on their scrambled lists), slots 7 and 8 are swapped for the night picks and then put back.
-  const indexOf = sp => { if (!G.glitch || !G.glitch.speciesFor) return 0; for (let k = 1; k < 256; k++) if (G.glitch.speciesFor(k) === sp) return k; return 0; };
+  const ixCache = {}; // species -> internal index; the index table never changes, so scan 255 entries once per species, not every step
+  const indexOf = sp => {
+    if (ixCache[sp] !== undefined) return ixCache[sp];
+    if (!G.glitch || !G.glitch.speciesFor) return 0;
+    let ix = 0; for (let k = 1; k < 256; k++) if (G.glitch.speciesFor(k) === sp) { ix = k; break; }
+    return (ixCache[sp] = ix);
+  };
   function swapRam(cnst) {
     const S = G.state, w = G.DATA.wild[cnst]; if (!S || !S.glitch || !w || !w.grass || !w.grass.mons || w.grass.mons.length !== 10) return null;
     const g = S.glitch.grass; if (!Array.isArray(g) || g.length !== 20) return null;
