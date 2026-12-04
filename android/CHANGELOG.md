@@ -2,6 +2,10 @@
 
 Dates are America/Denver.
 
+## 1.3.2 — 2026-12-03
+
+Game 1f2d89a (merge of v1.3.2-wip). Art Director fix for the shiny burst: stars are 7 game pixels (7 × spriteScale, integer, no smoothing) with a 1 game-px #2A1E00 outline at 0.85; timing is stagger 50 ms, life 550 ms (grow 150, hold 250, shrink 150), all six on screen from about 250-550 ms, ~800 ms total. Ring, layering, flash and the nameplate ★ are unchanged. versionCode 10. Still debug-signed with the same Android debug key as v1.0.0–v1.3.1.
+
 ## 1.3.1 — 2026-12-03
 
 Game 179a579 (merge of v1.3.1-wip). Art Director shiny readability polish: a 2-frame additive white flash and a burst of six 7×7 four-point stars (white core, gold tips) on a ring around the sprite, staggered 60 ms, about 800 ms total, drawn above the sprite and below the HUD; a gold ★ after the enemy name at Lv height for the whole battle (enemy only). No gameplay or save changes. versionCode 9. Still debug-signed with the same Android debug key as v1.0.0–v1.3.0.
