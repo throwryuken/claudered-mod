@@ -91,7 +91,11 @@ THROWRYUKEN EDITION round (?v=ed1):
     BLAINE offer a rematch with six POKéMON at Lv 60-64 (GIOVANNI has left his gym, as in Red). Each win adds to the
     REMATCH STREAK (best streak saved too); a loss resets it. NO = the leader's normal talk. Code: src/game/rematch.js.
   - SAVES: a `saveVersion` key (now 2). Saves from v1.0-v1.2.1 load as version 1, get the new fields filled in and are only
-    rewritten by the next SAVE; nothing is dropped. A v1.2.1 build still loads a v1.3.0 save.
+    rewritten by the next SAVE; nothing is dropped. A newer save keeps its version when this build saves it. A v1.2.1 build
+    still loads a v1.3.0 save.
+  - Code Stress (Dec 3, 2026, America/Denver): PT-1, a wrong-type shinyLog/rematch/dex.shiny is treated as missing so it
+    cannot crash a wild battle, catch or rematch; PT-2, night checks cache each species' internal index; PT-3, SAVE keeps a
+    newer saveVersion; PT-4, nightActive is computed once per frame.
   - Checks: node tools/v130test.js [v1.2.1-checkout] [v1.2.1-save.json] [shots-dir]; python3 tools/v130browser.py [base] [shots-dir].
 Test battles: ?map=PalletTown&mon=PIKACHU&plv=30&moves=THUNDERBOLT,EMBER,DIG,QUICK_ATTACK,THUNDER_WAVE,AGILITY,SURF,SLAM&battle=GYARADOS&lv=22
   (trainer: &trainer=BROCK&tn=1 instead of &battle=..., &balls=0 for no balls)
