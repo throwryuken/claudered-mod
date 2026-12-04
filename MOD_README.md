@@ -75,6 +75,11 @@ THROWRYUKEN EDITION round (?v=ed1):
   FLY and battles don't save. tools/autosavetest.js.
 - EXP. SHARE is always on: every party member that hasn't fainted gets the same full share as the battler
   (EXP.ALL no longer changes it).
+- v1.3.1 (Dec 3, 2026, America/Denver): Art Director polish. A shiny reveal now plays a 2-frame additive white flash
+  and a burst of six 7×7 four-point stars (white core, #FFE46B tips) on a ring around the sprite (0.6× width), staggered
+  60 ms, 0→1→0 over 360 ms, about 800 ms total, above the sprite and below the HUD. The chime is unchanged. A gold ★
+  (#FFD447, 1 px #3A2A00 outline) sits after the enemy name at Lv height for the whole battle (enemy only). No gameplay
+  or save changes; SELECT/START hit areas untouched.
 - v1.3.0 (Dec 3, 2026, America/Denver):
   - SHINY HUNTING: every wild encounter rolls 1/4096 (ghosts, link battles and scripted ones never do). A shiny gets a
     sparkle + chime when it appears, a recoloured palette for all 151 (FireRed-style 16-colour sprites redrawn through a

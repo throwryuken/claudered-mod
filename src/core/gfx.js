@@ -209,17 +209,17 @@
         for (let k = 0; k + 1 < xs.length; k += 2) { const a = Math.round(xs[k]), b = Math.round(xs[k + 1]); if (b > a) this.rect(a, y, b - a, 1, c); }
       }
     }
-    // draw src onto this surface. opts: flipX, flipY, alpha(0..1), tint(color), tintAmt, sil(color), sx,sy,sw,sh
+    // draw src onto this surface. opts: flipX, flipY, alpha(0..1), tint(color), tintAmt, sil(color), add (additive 0..1), sx,sy,sw,sh
     blit(src, dx, dy, o) {
       o = o || NONE;
       const sx = o.sx | 0, sy = o.sy | 0, sw = o.sw === undefined ? src.w : o.sw, sh = o.sh === undefined ? src.h : o.sh;
       dx = Math.round(dx); dy = Math.round(dy);
       const fx = !!o.flipX, fy = !!o.flipY;
       const alpha = o.alpha === undefined ? 1 : o.alpha;
-      const tint = o.tint, tintAmt = o.tintAmt || 0, sil = o.sil, mulc = o.mul;
+      const tint = o.tint, tintAmt = o.tintAmt || 0, sil = o.sil, mulc = o.mul, addAmt = o.add;
       const x0 = Math.max(0, dx), y0 = Math.max(0, dy), x1 = Math.min(this.w, dx + sw), y1 = Math.min(this.h, dy + sh);
       const sd = src.data, dd = this.data, dw = this.w;
-      const simple = alpha >= 1 && tint === undefined && sil === undefined && mulc === undefined;
+      const simple = alpha >= 1 && tint === undefined && sil === undefined && mulc === undefined && addAmt === undefined;
       const ditherAlpha = !!o.dither;
       for (let y = y0; y < y1; y++) {
         const syy = fy ? sy + sh - 1 - (y - dy) : sy + (y - dy);
@@ -232,6 +232,7 @@
           if (sil !== undefined) c = sil;
           if (tint !== undefined) c = mix(c, tint, tintAmt);
           if (mulc !== undefined) c = mul(c, mulc);
+          if (addAmt !== undefined) { dd[y * dw + x] = add(dd[y * dw + x], c, addAmt); continue; }
           if (alpha < 1) {
             if (ditherAlpha) { if (bayer(x, y) < alpha) dd[y * dw + x] = c; }
             else dd[y * dw + x] = mix(dd[y * dw + x], c, alpha);

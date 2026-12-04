@@ -59,14 +59,25 @@ const top = G => G.engine.scenes[G.engine.scenes.length - 1];
   G.BattleScene.prototype.shinySparkle = function* (k) { sparkles.push(k); yield* oS.call(this, k); };
   const sfx = []; const oSfx = G.sfx; G.sfx = function (name) { sfx.push(name); return oSfx.apply(this, arguments); };
   const t = G.spawnScript(G.startWildBattle('PIDGEY', 5));
-  let sc = null, sawShinySprite = false, shot = false, sawOverlay = false;
+  const GOLD = G.gfx.hex('#ffd447'), TIP = G.gfx.hex('#ffe46b'), WHITE = G.gfx.hex('#ffffff');
+  const countCol = (col, x0, y0, x1, y1) => { const d = G.gfx.screen.data, W = G.gfx.W; let n = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (d[y * W + x] === col) n++; return n; };
+  let sc = null, sawShinySprite = false, shot = false, sawBurst = false, maxLive = 0, appeared = [0,0,0,0,0,0], flashFrames = 0, plateGold = 0, burstFrames = 0;
   for (let f = 0; f < 4000 && !t.done; f++) {
     const tp = top(G);
     if (tp instanceof G.BattleScene) {
       sc = tp; const e = sc.b && sc.b.mon(sc.b.e);
       if (e && e.shiny && same(sc.sprite('e'), G.pokeSprite('PIDGEY', 'front', undefined, true))) sawShinySprite = true;
-      if (sparkles.length && sc.overlay) sawOverlay = true;
-      if (!shot && SHOTS && sparkles.length && sc.overlay && f % 5 === 0) { H.shot(G, SHOTS + '/v130_shiny_sparkle.png', 2); shot = true; }
+      if (sc.shinyBurst) {
+        sawBurst = true; burstFrames++;
+        const age = G.frame - sc.shinyBurst.start, stars = sc.shinyBurstStars();
+        const live = stars.filter(s => s.scale > 0);
+        if (live.length > maxLive) maxLive = live.length;
+        stars.forEach(s => { if (s.scale > 0) appeared[s.j] = 1; });
+        if (age < 2) flashFrames++;
+        G.engine.draw(G.gfx.screen);
+        if (!shot && SHOTS && live.length >= 5) { H.shot(G, SHOTS + '/v130_shiny_sparkle.png', 2); shot = true; }
+      }
+      if (sc.boxes && sc.boxes.e) { G.engine.draw(G.gfx.screen); plateGold = countCol(GOLD, 10, 12, 142, 46); }
       if (sc.menu && sc.menu.kind === 'action') break;
     }
     G.input.injected.a = f % 6 === 0 && !(sc && sc.menu); G.engine.step();
@@ -74,7 +85,10 @@ const top = G => G.engine.scenes[G.engine.scenes.length - 1];
   G.input.injected.a = false; G.forceShiny = undefined;
   ok('forced shiny wild POKéMON is flagged shiny', !!sc && sc.b.mon(sc.b.e).shiny === true);
   ok('battle draws the shiny palette for it', sawShinySprite);
-  ok('sparkle plays on entry (enemy side) and draws', sparkles.includes('e') && sawOverlay, sparkles.join());
+  ok('sparkle plays on entry (enemy side) and draws', sparkles.includes('e') && sawBurst, sparkles.join());
+  ok('the burst draws 6 four-point stars (all six appear, and all six are up together)', appeared.join('') === '111111' && maxLive === 6, 'max=' + maxLive + ' seen=' + appeared.join(''));
+  ok('the burst lasts about 800 ms (48 frames at 60 Hz) with a 2-frame flash', burstFrames >= 46 && burstFrames <= 50 && flashFrames === 2, 'frames=' + burstFrames + ' flash=' + flashFrames);
+  ok('nameplate ★ is present for a shiny enemy (gold fill after the name)', plateGold === 9, plateGold);
   ok('shiny chime plays', sfx.includes('shiny'));
   ok('the player\'s (non-shiny) POKéMON gets no sparkle', !sparkles.includes('p'));
   ok('encounter + shiny counted', G.shiny.log().encounters === 1 && G.shiny.log().found === 1, JSON.stringify(G.shiny.log()));
@@ -90,6 +104,7 @@ const top = G => G.engine.scenes[G.engine.scenes.length - 1];
   const got = G.state.party.find(m => m.species === 'PIDGEY');
   ok('caught POKéMON keeps its shiny flag in the party', got && got.shiny === true);
   G.BattleScene.prototype.shinySparkle = oS; G.sfx = oSfx; reset(G);
+
   // UI: summary, party, pokédex draw without errors and use the shiny sprite
   const calls = []; const oP = G.pokeSprite; G.pokeSprite = function (sp, v, sz, sh) { calls.push(sp + ':' + !!sh); return oP.apply(this, arguments); };
   const pt = G.spawnScript(G.partyScreen ? G.partyScreen() : (function* () {})()); run(G, 10); G.engine.draw(G.gfx.screen);
@@ -118,6 +133,40 @@ const top = G => G.engine.scenes[G.engine.scenes.length - 1];
   const st = G.loadSave();
   ok('shiny flag loads back (party and box)', st.party[0].shiny === true && !st.party[1].shiny && st.boxes[0][0].shiny === true);
   ok('shiny counter + POKéDEX shinies load back', st.shinyLog.encounters === 77 && st.shinyLog.found === 2 && st.dex.shiny.PIDGEY === true);
+}
+
+
+// ================= v1.3.1 nameplate: ★ is enemy-shiny only =================
+{
+  const { G } = boot('?map=PalletTown&x=5&y=6');
+  const GOLD = G.gfx.hex('#ffd447');
+  const countCol = (col, x0, y0, x1, y1) => { const d = G.gfx.screen.data, W = G.gfx.W; let n = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (d[y * W + x] === col) n++; return n; };
+  const runBattle = (mon, foe, opts) => {
+    G.state.party = [mon];
+    const task = G.spawnScript(G.startWildBattle(foe, 5, opts || {}));
+    let sc = null, plate = { e: -1, p: -1 }, burst = { e: false, p: false };
+    for (let f = 0; f < 4000 && !task.done; f++) {
+      const tp = top(G); if (tp instanceof G.BattleScene) {
+        sc = tp;
+        if (tp.shinyBurst) burst[tp.shinyBurst.k] = true;
+        if (tp.boxes && tp.boxes.e) {
+          G.engine.draw(G.gfx.screen);
+          plate.e = countCol(GOLD, 10, 12, 142, 46);
+          if (tp.boxes.p) plate.p = countCol(GOLD, 176, 88, 314, 130);
+          if (tp.menu && tp.menu.kind === 'action') break;
+        }
+      }
+      G.input.injected.a = f % 6 === 0; G.engine.step();
+    }
+    G.input.injected.a = false;
+    return { sc, plate, burst };
+  };
+  const n = runBattle(new G.Mon('MEWTWO', 70), 'RATTATA', { noShiny: true });
+  ok('a non-shiny enemy has no burst and no nameplate ★', n.plate.e === 0 && !n.burst.e && n.sc && !n.sc.b.mon(n.sc.b.e).shiny, 'gold=' + n.plate.e + ' burst=' + n.burst.e);
+  reset(G);
+  const mine = new G.Mon('PIKACHU', 30); mine.shiny = true;
+  const p = runBattle(mine, 'RATTATA', { noShiny: true });
+  ok('a shiny player gets the send-out burst but no ★ on the player nameplate (AD: enemy only)', p.burst.p && p.plate.p === 0 && p.plate.e === 0, 'pGold=' + p.plate.p + ' eGold=' + p.plate.e + ' pBurst=' + p.burst.p);
 }
 
 // ================= OLD SAVES =================
