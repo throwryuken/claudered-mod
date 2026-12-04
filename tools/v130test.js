@@ -153,6 +153,17 @@ const top = G => G.engine.scenes[G.engine.scenes.length - 1];
     const st = G.loadSave();
     ok('odd old save still loads: ' + label, !!st && st.name === base.name && (st.party || []).length === (base.party || []).length && st.dex && st.dex.shiny);
   }
+  { // PT-3: a save from a newer build keeps its version when this build saves it
+    const { G, ctx } = boot('?map=PalletTown&x=5&y=6');
+    const raw99 = JSON.parse(real || '{"name":"RED","party":[],"boxes":[[]],"money":3000,"badges":[],"dex":{"seen":{},"caught":{}},"flags":{}}');
+    raw99.saveVersion = 99; raw99.extraFuture = 1; raw99.name = raw99.name || 'RED';
+    ctx.localStorage.setItem('pkmn_pixel_red_save', JSON.stringify(raw99));
+    const st = G.loadSave();
+    ok('a version-99 save still has saveVersion 99 in memory', !!st && st.saveVersion === 99);
+    G.state = st; G.saveGame();
+    const after = JSON.parse(ctx.localStorage.getItem('pkmn_pixel_red_save'));
+    ok('a version-99 save stays 99 after saving (PT-3)', after.saveVersion === 99 && after.extraFuture === 1, after.saveVersion);
+  }
   if (OLD_DIR) { // downgrade safety: v1.2.1 still loads a v1.3.0 save
     const { G, ctx } = boot('?map=PalletTown&x=5&y=6');
     G.state.name = 'JACOB'; const m = new G.Mon('PIDGEY', 5); m.shiny = true; G.state.party = [m]; G.saveGame();
@@ -186,9 +197,9 @@ const top = G => G.engine.scenes[G.engine.scenes.length - 1];
   const sampleOn = (G2, c2, xy, hour, N) => {
     const out = []; const oW = G2.startWildBattle, oSp = G2.spawnScript;
     G2.startWildBattle = (sp, lv) => { out.push(sp + lv); return (function* () {})(); }; G2.spawnScript = () => ({ done: true });
-    c2.Date = at(hour); Math.random = seeded(99);
+    c2.Date = at(hour); G2.forceHour = hour; G2.frame = (G2.frame | 0) + 1; Math.random = seeded(99); // new hour: drop the per-frame nightActive cache (PT-4)
     try { for (let i = 0; i < N; i++) { G2.state.repel = 0; G2.encounters.check(G2.ow.map, xy[0], xy[1], false); } }
-    finally { Math.random = realRandom; c2.Date = RealDate; G2.startWildBattle = oW; G2.spawnScript = oSp; }
+    finally { Math.random = realRandom; c2.Date = RealDate; G2.forceHour = undefined; G2.startWildBattle = oW; G2.spawnScript = oSp; }
     return out;
   };
   const sample = (hour, N) => sampleOn(G, ctx, xy, hour, N);

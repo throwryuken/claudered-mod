@@ -25,7 +25,14 @@
     SLOTS.forEach((s, i) => { mons[s] = add[i]; });
     return Object.assign({}, w, { grass: Object.assign({}, w.grass, { mons }) });
   };
-  G.nightActive = () => on() && G.isNightNow();
+  // PT-4: one clock read per frame. Night routes no longer build a Date on every encounter check.
+  // G.forceHour is part of the key so tests (and debug) can change the hour mid-frame.
+  let _naFrame = -1, _naHour, _naVal = false;
+  G.nightActive = function () {
+    const f = G.frame | 0, h = G.forceHour;
+    if (_naFrame === f && _naHour === h) return _naVal;
+    _naFrame = f; _naHour = h; return (_naVal = on() && G.isNightNow());
+  };
   // The encounter code (src/game/glitches.js) reads the grass list from its RAM copy, loaded when a map loads. For the
   // length of one check, and only while that copy is still the map's own list (so the old man / Trainer-Fly glitches keep
   // working on their scrambled lists), slots 7 and 8 are swapped for the night picks and then put back.

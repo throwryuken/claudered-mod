@@ -37,7 +37,7 @@
   G.currentBox = () => G.fixBoxes(G.state).boxes[G.state.box];
   G.saveGame = function () {
     const S = G.fixBoxes(G.state);
-    const data = Object.assign({}, S, { party: S.party.map(m => m.toJSON()), boxes: S.boxes.map(b => b.map(m => m.toJSON())), savedAt: Date.now(), saveVersion: G.SAVE_VERSION });
+    const data = Object.assign({}, S, { party: S.party.map(m => m.toJSON()), boxes: S.boxes.map(b => b.map(m => m.toJSON())), savedAt: Date.now(), saveVersion: Math.max(G.SAVE_VERSION, +S.saveVersion || 0) }); // PT-3: a newer save keeps its version
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); return true; } catch (e) { return false; }
   };
   G.loadSave = function () {
