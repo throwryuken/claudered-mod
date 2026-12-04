@@ -2,6 +2,15 @@
 
 Dates are America/Denver.
 
+## 1.3.2 — 2026-12-03
+
+Art Director fix for the shiny burst. The nameplate ★ is unchanged. No gameplay or save changes.
+
+- Stars are drawn on the same game-pixel grid as the enemy sprite: full size is 7 × spriteScale, snapped to whole game pixels, nearest-neighbour (no smoothing).
+- Timing: stagger 50 ms, each star lives 550 ms (scale 0→1 over 150 ms, hold 250 ms, 1→0 over 150 ms). All six are on screen together from about 250 to 550 ms, about 800 ms total.
+- Each star has a 1 game-px #2A1E00 outline at 0.85 opacity. The #FFFFFF core and #FFE46B tips are unchanged.
+- Ring centre and radius, layering, the 2-frame additive flash, and the rest of the battle UI are unchanged.
+
 ## 1.3.1 — 2026-12-03
 
 Shiny readability polish (Art Director). No gameplay or save changes.

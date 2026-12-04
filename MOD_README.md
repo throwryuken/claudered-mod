@@ -75,6 +75,9 @@ THROWRYUKEN EDITION round (?v=ed1):
   FLY and battles don't save. tools/autosavetest.js.
 - EXP. SHARE is always on: every party member that hasn't fainted gets the same full share as the battler
   (EXP.ALL no longer changes it).
+- v1.3.2 (Dec 3, 2026, America/Denver): Art Director burst fix. Stars are 7 game pixels (7 × spriteScale, integer, no
+  smoothing) with a 1 game-px #2A1E00 outline at 0.85. Timing: stagger 50 ms, life 550 ms (grow 150, hold 250, shrink 150),
+  all six on screen from about 250-550 ms, ~800 ms total. Ring, layering, flash and the nameplate ★ are unchanged.
 - v1.3.1 (Dec 3, 2026, America/Denver): Art Director polish. A shiny reveal now plays a 2-frame additive white flash
   and a burst of six 7×7 four-point stars (white core, #FFE46B tips) on a ring around the sprite (0.6× width), staggered
   60 ms, 0→1→0 over 360 ms, about 800 ms total, above the sprite and below the HUD. The chime is unchanged. A gold ★

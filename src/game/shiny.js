@@ -287,8 +287,10 @@
     for (let i = -3; i <= 3; i++) { s.pset(x + 3 + i, y + 3, c); s.pset(x + 3, y + 3 + i, c); }
     s.pset(x + 2, y + 2, c); s.pset(x + 4, y + 2, c); s.pset(x + 2, y + 4, c); s.pset(x + 4, y + 4, c);
   };
-  // v1.3.1 Art Director: 7x7 cross, white core, gold tips; scaled about its centre
-  const CORE = G.gfx.hex('#ffffff'), TIP = G.gfx.hex('#ffe46b');
+  // v1.3.2 Art Director: the star lives on the same game-pixel grid as the enemy sprite.
+  // Full size is 7 x spriteScale, snapped to a whole number of game pixels, nearest-neighbour (no smoothing).
+  // A 1 game-px #2A1E00 outline at 0.85 sits around the body; core #FFFFFF, tips #FFE46B stay as they were.
+  const CORE = G.gfx.hex('#ffffff'), TIP = G.gfx.hex('#ffe46b'), OUTL = G.gfx.hex('#2a1e00');
   const burstGlyph = (() => {
     const s = new G.gfx.Surface(7, 7);
     for (let i = -3; i <= 3; i++) {
@@ -297,10 +299,28 @@
     }
     return s;
   })();
-  G.shinyBurstStar = function (s, cx, cy, scale) {
-    if (!scale || scale <= 0) return;
-    const d = Math.max(1, Math.round(7 * scale));
-    s.blitScaled(burstGlyph, Math.round(cx) - d / 2, Math.round(cy) - d / 2, d, d);
+  G.SHINY_BURST_OUTLINE = OUTL;
+  G.shinyBurstStarSize = function (spriteScale) { return Math.max(1, Math.round(7 * (spriteScale || 1))); };
+  G.shinyBurstStar = function (s, cx, cy, animScale, spriteScale) {
+    if (!animScale || animScale <= 0) return;
+    const body = Math.max(1, Math.round(G.shinyBurstStarSize(spriteScale) * animScale));
+    const x0 = Math.round(cx - body / 2), y0 = Math.round(cy - body / 2);
+    const cells = [];
+    for (let y = 0; y < body; y++) {
+      const sy = Math.floor(y * 7 / body);
+      for (let x = 0; x < body; x++) {
+        const c = burstGlyph.data[sy * 7 + Math.floor(x * 7 / body)];
+        if (c >>> 24) cells.push({ x, y, c });
+      }
+    }
+    const isBody = {}; for (const p of cells) isBody[p.x + ',' + p.y] = true;
+    for (const p of cells) {
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        const nx = p.x + dx, ny = p.y + dy;
+        if (!isBody[nx + ',' + ny]) s.pblend(x0 + nx, y0 + ny, OUTL, 0.85);
+      }
+    }
+    for (const p of cells) s.pset(x0 + p.x, y0 + p.y, p.c);
   };
   const FILL = G.gfx.hex('#ffd447'), OUT = G.gfx.hex('#3a2a00');
   // 5px-tall four-point star (matches the Lv glyphs) with a 1 game-px outline
@@ -312,11 +332,14 @@
     for (const [dx, dy] of fill) s.pset(x + dx, y + dy, FILL);
   };
   const FPS = 60, MS = 1000 / FPS;
-  G.SHINY_BURST = { STARS: 6, STAGGER_MS: 60, DURATION_MS: 360, TOTAL_MS: 800, RADIUS: 0.6, FLASH_FRAMES: 2, FLASH_ADD: 0.5 };
+  // stagger 50 ms, life 550 ms (grow 150, hold 250, shrink 150); all 6 overlap from 250-550 ms; ~800 ms total
+  G.SHINY_BURST = { STARS: 6, STAGGER_MS: 50, GROW_MS: 150, HOLD_MS: 250, SHRINK_MS: 150, LIFE_MS: 550, TOTAL_MS: 800, RADIUS: 0.6, FLASH_FRAMES: 2, FLASH_ADD: 0.5, OUTLINE: 0.85 };
   G.shinyBurstScale = function (j, tMs) {
-    const u = (tMs - j * G.SHINY_BURST.STAGGER_MS) / G.SHINY_BURST.DURATION_MS;
-    if (u < 0 || u > 1) return 0;
-    return u < 0.5 ? u * 2 : (1 - u) * 2;
+    const B = G.SHINY_BURST, t = tMs - j * B.STAGGER_MS;
+    if (t < 0 || t > B.LIFE_MS) return 0;
+    if (t < B.GROW_MS) return t / B.GROW_MS;
+    if (t < B.GROW_MS + B.HOLD_MS) return 1;
+    return 1 - (t - B.GROW_MS - B.HOLD_MS) / B.SHRINK_MS;
   };
   G.shinyBurstAgeMs = age => age * MS;
 })(window.G);

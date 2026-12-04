@@ -320,9 +320,10 @@
       const B = G.SHINY_BURST, tMs = G.shinyBurstAgeMs(age == null ? (G.frame - (this.shinyBurst && this.shinyBurst.start || G.frame)) : age);
       const c = this.spriteCenter((this.shinyBurst && this.shinyBurst.k) || 'e'), r = c.w * B.RADIUS;
       const out = [];
+      const spriteScale = c.w / 64;
       for (let j = 0; j < B.STARS; j++) {
         const sc = G.shinyBurstScale(j, tMs), a = -Math.PI / 2 + j * Math.PI * 2 / B.STARS;
-        out.push({ j, scale: sc, x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r });
+        out.push({ j, scale: sc, spriteScale, size: G.shinyBurstStarSize ? G.shinyBurstStarSize(spriteScale) : 7, x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r });
       }
       return out;
     }
@@ -333,7 +334,7 @@
         const spr = this.sprite(k), c = this.spriteCenter(k);
         s.blit(spr, c.x - 32, c.y - 32, { sil: P.white, add: B.FLASH_ADD });
       }
-      if (G.shinyBurstStar) for (const st of this.shinyBurstStars(age)) G.shinyBurstStar(s, st.x, st.y, st.scale);
+      if (G.shinyBurstStar) for (const st of this.shinyBurstStars(age)) G.shinyBurstStar(s, st.x, st.y, st.scale, st.spriteScale);
     }
     *shinyBounce(k) { for (let i = 0; i < 12; i++) { this.offs[k].y = -Math.round(Math.sin(i / 12 * Math.PI) * 4); yield; } this.offs[k].y = 0; }
     *ballOpen(k) {
