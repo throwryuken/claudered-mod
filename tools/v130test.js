@@ -269,6 +269,19 @@ const top = G => G.engine.scenes[G.engine.scenes.length - 1];
   G.qol.set('autoBattle', false); G.autoBattleText = false;
 }
 
+// ================= corrupt v1.3.0 fields in a save =================
+{ // a number or string where shinyLog / rematch / dex.shiny belong must not break wild battles or rematches
+  for (const [k, v] of [['shinyLog', 7], ['shinyLog', 'x'], ['rematch', 3], ['rematch', 'x'], ['dexShiny', 1]]) {
+    const d = { saveVersion: 1, map: 'PalletTown', x: 5, y: 6, party: [], boxes: [[]], dex: { seen: {}, caught: {} } };
+    if (k === 'dexShiny') d.dex.shiny = v; else d[k] = v;
+    const { G } = boot('?map=PalletTown&x=5&y=6', { pkmn_pixel_red_save: JSON.stringify(d) });
+    const st = G.loadSave(); G.startGame(st);
+    let good = true;
+    try { const m = new G.Mon('RATTATA', 5); G.shiny.roll(m, {}); G.shiny.caught({ species: 'RATTATA', shiny: true }); G.rematch.state().streak++; } catch (e) { good = false; }
+    ok('corrupt ' + k + '=' + JSON.stringify(v) + ' is replaced on load (shiny roll, catch, rematch all work)', good);
+  }
+}
+
 const realErrs = errs.filter(e => !/favicon/.test(e));
 ok('no errors logged', realErrs.length === 0, realErrs.slice(0, 3).join(' | '));
 console.log(fails ? fails + ' of ' + n + ' FAILED' : 'all ' + n + ' passed');

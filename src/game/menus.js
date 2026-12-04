@@ -14,10 +14,13 @@
     const v = Number.isFinite(+d.saveVersion) && +d.saveVersion > 0 ? +d.saveVersion : 1;
     d.dex = d.dex && typeof d.dex === 'object' ? d.dex : { seen: {}, caught: {} };
     d.dex.seen = d.dex.seen || {}; d.dex.caught = d.dex.caught || {};
-    // always fill what is missing (also for a save from a newer build): nothing present is ever replaced
-    d.dex.shiny = d.dex.shiny || {};
-    d.shinyLog = d.shinyLog || { encounters: 0, found: 0, caught: 0 };
-    d.rematch = d.rematch || { streak: 0, best: 0, wins: {} };
+    // always fill what is missing (also for a save from a newer build): nothing present is ever replaced. A value of the
+    // wrong type (a number or string where an object belongs) counts as missing: writing a counter into it would throw
+    // on every wild encounter (shinyLog) or every gym-leader rematch (rematch).
+    const obj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+    if (!obj(d.dex.shiny)) d.dex.shiny = {};
+    if (!obj(d.shinyLog)) d.shinyLog = { encounters: 0, found: 0, caught: 0 };
+    if (!obj(d.rematch)) d.rematch = { streak: 0, best: 0, wins: {} };
     if (v < 2) d.migratedFrom = v;
     d.saveVersion = Math.max(v, G.SAVE_VERSION);
     return d;
