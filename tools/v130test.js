@@ -62,6 +62,18 @@ const top = G => G.engine.scenes[G.engine.scenes.length - 1];
   const GOLD = G.gfx.hex('#ffd447'), TIP = G.gfx.hex('#ffe46b'), WHITE = G.gfx.hex('#ffffff');
   const countCol = (col, x0, y0, x1, y1) => { const d = G.gfx.screen.data, W = G.gfx.W; let n = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (d[y * W + x] === col) n++; return n; };
   let sc = null, sawShinySprite = false, shot = false, sawBurst = false, maxLive = 0, appeared = [0,0,0,0,0,0], flashFrames = 0, plateGold = 0, burstFrames = 0;
+  let at400 = null, together = { first: null, last: null };
+  const bodyBBox = (cx, cy, spriteScale) => {
+    const d = G.gfx.screen.data, W = G.gfx.W, CORE = G.gfx.hex('#ffffff'), TIP = G.gfx.hex('#ffe46b');
+    const body = G.shinyBurstStarSize(spriteScale), x0 = Math.round(cx - body / 2), y0 = Math.round(cy - body / 2);
+    let n = 0, bx0 = Infinity, by0 = Infinity, bx1 = -1, by1 = -1;
+    for (let y = y0; y < y0 + body; y++) for (let x = x0; x < x0 + body; x++) {
+      if (x < 0 || y < 0 || x >= W) continue;
+      const c = d[y * W + x]; if (c !== CORE && c !== TIP) continue;
+      n++; bx0 = Math.min(bx0, x); by0 = Math.min(by0, y); bx1 = Math.max(bx1, x); by1 = Math.max(by1, y);
+    }
+    return n ? { w: bx1 - bx0 + 1, h: by1 - by0 + 1, n, x0: bx0, y0: by0, box: body } : null;
+  };
   for (let f = 0; f < 4000 && !t.done; f++) {
     const tp = top(G);
     if (tp instanceof G.BattleScene) {
@@ -69,13 +81,17 @@ const top = G => G.engine.scenes[G.engine.scenes.length - 1];
       if (e && e.shiny && same(sc.sprite('e'), G.pokeSprite('PIDGEY', 'front', undefined, true))) sawShinySprite = true;
       if (sc.shinyBurst) {
         sawBurst = true; burstFrames++;
-        const age = G.frame - sc.shinyBurst.start, stars = sc.shinyBurstStars();
+        const age = G.frame - sc.shinyBurst.start, stars = sc.shinyBurstStars(), tMs = G.shinyBurstAgeMs(age);
         const live = stars.filter(s => s.scale > 0);
         if (live.length > maxLive) maxLive = live.length;
+        if (live.length === 6) { if (together.first == null) together.first = tMs; together.last = tMs; }
         stars.forEach(s => { if (s.scale > 0) appeared[s.j] = 1; });
         if (age < 2) flashFrames++;
         G.engine.draw(G.gfx.screen);
-        if (!shot && SHOTS && live.length >= 5) { H.shot(G, SHOTS + '/v130_shiny_sparkle.png', 2); shot = true; }
+        if (Math.abs(tMs - 400) < 9 && !at400) {
+          at400 = { tMs, live: live.length, full: live.filter(s => s.scale === 1).length, sizes: live.map(s => bodyBBox(s.x, s.y, s.spriteScale)), spriteScale: live[0] && live[0].spriteScale, size: live[0] && live[0].size };
+          if (SHOTS) H.shot(G, SHOTS + '/v130_shiny_sparkle.png', 2); shot = true;
+        }
       }
       if (sc.boxes && sc.boxes.e) { G.engine.draw(G.gfx.screen); plateGold = countCol(GOLD, 10, 12, 142, 46); }
       if (sc.menu && sc.menu.kind === 'action') break;
@@ -87,7 +103,18 @@ const top = G => G.engine.scenes[G.engine.scenes.length - 1];
   ok('battle draws the shiny palette for it', sawShinySprite);
   ok('sparkle plays on entry (enemy side) and draws', sparkles.includes('e') && sawBurst, sparkles.join());
   ok('the burst draws 6 four-point stars (all six appear, and all six are up together)', appeared.join('') === '111111' && maxLive === 6, 'max=' + maxLive + ' seen=' + appeared.join(''));
+  ok('all 6 stars overlap from about 250 to 550 ms', together.first != null && together.first <= 275 && together.last >= 525, JSON.stringify(together));
   ok('the burst lasts about 800 ms (48 frames at 60 Hz) with a 2-frame flash', burstFrames >= 46 && burstFrames <= 50 && flashFrames === 2, 'frames=' + burstFrames + ' flash=' + flashFrames);
+  ok('at about 400 ms all 6 stars are drawn at full size', at400 && at400.live === 6 && at400.full === 6, JSON.stringify(at400 && { tMs: at400.tMs, live: at400.live, full: at400.full }));
+  ok('star pixel size equals 7 x spriteScale', at400 && at400.sizes && at400.sizes.every(b => b && b.w === 7 && b.h === 7 && b.n === 13) && at400.size === 7 && at400.spriteScale === 1, at400 && JSON.stringify(at400.sizes));
+  { // outline on a known ground, so the 0.85 blend is exact
+    const ground = G.gfx.hex('#48b030'), want = G.gfx.mix(ground, G.SHINY_BURST_OUTLINE, 0.85);
+    const s = new G.gfx.Surface(32, 32); s.clear(ground);
+    G.shinyBurstStar(s, 16, 16, 1, 1);
+    let body = 0, outline = 0;
+    for (let i = 0; i < s.data.length; i++) { if (s.data[i] === WHITE || s.data[i] === TIP) body++; else if (s.data[i] === want) outline++; }
+    ok('each star has a 1 game-px #2A1E00 outline at 0.85 opacity', body === 13 && outline >= 12, 'body=' + body + ' outline=' + outline);
+  }
   ok('nameplate ★ is present for a shiny enemy (gold fill after the name)', plateGold === 9, plateGold);
   ok('shiny chime plays', sfx.includes('shiny'));
   ok('the player\'s (non-shiny) POKéMON gets no sparkle', !sparkles.includes('p'));
